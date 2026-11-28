@@ -47,7 +47,7 @@ input{width:100%;border:1.5px solid #ddd6d3;border-radius:10px;padding:11px;font
 canvas{width:100%;height:110px;background:#fff;border-radius:10px}
 .qbar{position:absolute;top:10px;right:10px;background:#ffffffdd;border-radius:20px;padding:4px 8px;font-size:11px;display:flex;gap:5px;align-items:center;z-index:5}
 #city-hud{max-width:calc(100vw - 210px);overflow:hidden;text-overflow:ellipsis}
-@media (max-height:500px){.qbar{top:6px;right:6px;font-size:10px;padding:3px 6px}.qbtn{padding:2px 7px;font-size:10px}#city-hud{font-size:11px;top:6px;left:6px;max-width:calc(100vw - 190px)}#fs-btn{top:36px!important;font-size:10px;padding:3px 8px}#phone-btn{top:36px!important;font-size:10px;padding:3px 8px}#snd-btn{top:64px!important;font-size:10px;padding:3px 8px}}
+@media (max-height:500px){.qbar{top:6px;right:6px;font-size:10px;padding:3px 6px}.qbtn{padding:2px 7px;font-size:10px}#city-hud{font-size:11px;top:6px;left:6px;max-width:calc(100vw - 190px)}#fs-btn{top:36px!important;font-size:10px;padding:3px 8px}#phone-btn{top:36px!important;font-size:10px;padding:3px 8px}#snd-btn{top:64px!important;font-size:10px;padding:3px 8px}#cam-btn{top:92px!important;font-size:10px;padding:3px 8px}}
 #startGate{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:linear-gradient(160deg,#0e3a34,#123f5c 60%,#7c5a1e);color:#fff;text-align:center;font-family:inherit;padding:20px}
 #startGate h1{font-size:26px;margin:0}
 #startGate p{margin:0;font-size:14px;color:#ffe9b0}
@@ -113,7 +113,7 @@ canvas{width:100%;height:110px;background:#fff;border-radius:10px}
 </div>
 <div class="toast" id="toast"></div>
 <div id="phone" onclick="if(event.target===this)closePhone()"><div id="phoneFrame"><div id="phoneScr"></div><div id="phoneHomeBar"><button onclick="phoneHome()">⬤</button></div></div></div>
-<div id="startGate"><h1>🌆 محاكي الحياة الواقعية</h1><p>عيش حياة كاملة في المدينة: شغل، فلوس، عربيات، صحاب</p><button class="bigbtn" onclick="beginGame()">▶ ابدأ اللعبة</button><button class="instbtn" id="instBtn" onclick="installGame()">📲 ثبّت اللعبة على موبايلك</button><div class="bver">بيلد ٢٨ نوفمبر #٤</div></div>
+<div id="startGate"><h1>🌆 محاكي الحياة الواقعية</h1><p>عيش حياة كاملة في المدينة: شغل، فلوس، عربيات، صحاب</p><button class="bigbtn" onclick="beginGame()">▶ ابدأ اللعبة</button><button class="instbtn" id="instBtn" onclick="installGame()">📲 ثبّت اللعبة على موبايلك</button><div class="bver">بيلد ٢٨ نوفمبر #٥</div></div>
 <div id="rotGate">📱<br>لِف موبايلك بالعرض عشان تلعب</div>
 <div id="charModal"><div class="mbox"><h2 style="font-size:16px;margin-bottom:4px">مين انت في المدينة؟ 🌆</h2><div class="muted" style="margin-bottom:10px">اختار شخصيتك — كل واحدة ليها ميزة حقيقية في اللعب</div><div id="charList"></div><input id="charName" placeholder="اسمك (اختياري — هنناديك بيه)"><button class="btn" onclick="startChar()">🚀 ابدأ حياتك</button></div></div>
 <div id="evtModal"><div class="mbox" id="evtBox"></div></div>
@@ -223,10 +223,11 @@ function render(){
  const m=document.getElementById('main');
  if(tab==='city'){
   m.innerHTML=`<div id="city3d">
-   <div id="city-hud">🏷️٤ <span style="opacity:.6">·</span> 💵 ${fmt(S.cash)} · 🏦 ${fmt(S.bank)} · ⚡${S.energy} · يوم ${S.day} · 🌐 <span id="onlineN">1</span></div>
+   <div id="city-hud">🏷️٥ <span style="opacity:.6">·</span> 💵 ${fmt(S.cash)} · 🏦 ${fmt(S.bank)} · ⚡${S.energy} · يوم ${S.day} · 🌐 <span id="onlineN">1</span></div>
    <div class="qbar">${[['low','منخفضة'],['med','وسط'],['high','عالية']].map(([q,l])=>`<button class="qbtn ${S.quality===q?'on':''}" onclick="setQ('${q}')">${l}</button>`).join('')}</div>
    <button id="fs-btn" onclick="toggleFS()">⛶ ملء الشاشة</button>
    <button id="snd-btn" style="position:absolute;top:80px;right:10px;background:#ffffffdd;border:0;border-radius:16px;padding:5px 10px;font-size:12px;font-family:inherit;z-index:9" onclick="toggleSnd()">🔊</button>
+   <button id="cam-btn" style="position:absolute;top:112px;right:10px;background:#ffffffdd;border:0;border-radius:16px;padding:5px 10px;font-size:12px;font-family:inherit;z-index:9" onclick="toggleCam()">👁️ عينيك</button>
    <button id="phone-btn" style="position:absolute;top:48px;left:10px;right:auto;background:#ffffffdd;border:0;border-radius:16px;padding:5px 10px;font-size:12px;font-family:inherit;z-index:9" onclick="openPhone()">📱 الموبايل</button>
    <div id="joy"><div id="joyStick"></div></div>
    <button id="poi-btn" onclick="enterPoi()"></button>
@@ -526,6 +527,7 @@ const SND=(()=>{
  };
 })();
 function toggleSnd(){const m=SND.toggle();const b=document.getElementById('snd-btn');if(b)b.textContent=m?'🔇':'🔊';toast(m?'الصوت مقفول 🔇':'الصوت شغال 🔊')}
+function toggleCam(){S.camMode=(S.camMode==='fp')?'tp':'fp';save();toast(S.camMode==='fp'?'منظور عينيك 👁️ (اسحب الشاشة تبص حواليك)':'منظور من ورا الشخصية 🎥')}
 function toggleFS(){const d=document;if(d.fullscreenElement){d.exitFullscreen()}else if(d.documentElement.requestFullscreen){d.documentElement.requestFullscreen().catch(()=>{})}}
 function beginGame(){
  // fire-and-forget: some Android Chrome builds never resolve the fullscreen promise,
@@ -683,6 +685,6 @@ let _mpt=0;const _mpi=setInterval(()=>{ if(typeof Peer!=='undefined'){mpStart();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script type="module" src="world3d.js?v=5"></script>
+<script type="module" src="world3d.js?v=6"></script>
 </body>
 </html>
