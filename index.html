@@ -146,6 +146,7 @@ const NEWS=[
 const DAY_MS=90000, EXPENSES=[['أكل',15],['سكن',25],['مواصلات',5]];
 let S=load()||{cash:200,bank:0,loan:0,day:1,xp:0,lvl:1,job:null,shifts:0,energy:4,hold:{},log:[],news:null,dayStart:Date.now(),quality:'med'};
 if(S.karma==null)S.karma=0;
+if(!S.rel)S.rel={ali:0,mama:0};
 function karmaTier(){const k=S.karma||0;return k<=-3?'وحشة 😬':k>=8?'ممتازة 🌟':k>=4?'كويسة 🙂':'عادية 😐'}
 function karmaMult(){const k=S.karma||0;return k<=-3?1.2:k>=4?0.9:1}
 function kosharyPrice(){return Math.round(15*karmaMult())}
@@ -390,11 +391,12 @@ function driveBus(){
  CITY3D.drive.enter();lastDriveBtn='X';toast('🚐 إنت السواق دلوقتي! الركاب بيدفعولك وانت ماشي');log('سوقت الميكروباص 🚐');hud()}
 setInterval(()=>{ if(window.CITY3D&&CITY3D.drive&&CITY3D.drive.active()){const m=CITY3D.drive.collect(); if(m>0){S.cash+=m;toast(`🚐 راكب دفع ${fmt(m)}!`);log(`أجرة راكب +${fmt(m)}`);save();hud();refreshCityHud()}} },1000);
 const EVENTS=[
- {e:'🧑‍🤝‍🧑',t:'صاحبك علي واقف محتاج ٣٠ ج يقضي مصلحة',a:[['أديله ٣٠ ج 🤝',()=>{if(S.cash<30)return 'معاكش ٣٠ ج كاش! 🥲';S.cash-=30;S.karma+=2;log('ساعدت علي بـ ٣٠ ج');return 'علي مش هينساها لك ❤️ (+سمعة)'}],['مش دلوقتي 🙅',()=>{S.karma-=1;log('رفضت تساعد علي');return 'علي زعلان شوية..'}]]},
+ {e:'🧑‍🤝‍🧑',t:'صاحبك علي واقف محتاج ٣٠ ج يقضي مصلحة',a:[['أديله ٣٠ ج 🤝',()=>{if(S.cash<30)return 'معاكش ٣٠ ج كاش! 🥲';S.cash-=30;S.karma+=2;S.rel.ali=Math.min(10,S.rel.ali+2);log('ساعدت علي بـ ٣٠ ج');return 'علي مش هينساها لك ❤️ (+سمعة +علاقة)'}],['مش دلوقتي 🙅',()=>{S.karma-=1;S.rel.ali=Math.max(-5,S.rel.ali-1);log('رفضت تساعد علي');return 'علي زعلان شوية..'}]]},
  {e:'👛',t:'لقيت محفظة مرمية على الأرض فيها ٢٥ ج',a:[['خدها 💰',()=>{S.cash+=25;S.karma-=1;log('لقيت محفظة وخدتها (+٢٥ ج)');return '+٢٥ ج.. بس ضميرك مش مرتاح'}],['سلّمها للشرطة 👮',()=>{S.cash+=5;S.karma+=2;log('سلمت محفظة للشرطة');return 'الشرطة كافأتك بـ ٥ ج (+سمعة)'}]]},
  {e:'🐱',t:'قطة جعانة ميأو جنبك',a:[['اشتريلها أكل (٥ ج) 🍗',()=>{if(S.cash<5)return 'معاكش ٥ ج! 🥲';S.cash-=5;S.karma+=1;log('أطعمت قطة جعانة');return 'القطة مبسوطة وانت كمان 🐾 (+سمعة)'}],['كمّل مشيك 🚶',()=>'القطة بصتلك بصة طويلة..']]},
  {e:'🤕',t:'راجل وقع من على العجلة قدامك',a:[['ساعده 🚑',()=>{S.karma+=2;if(Math.random()<.5){S.cash+=20;log('ساعدت حد وقع — وهوّلك ٢٠ ج شكرًا');return 'الراجل سلّم على إيدك وهوّلك ٢٠ ج! 🎉'}log('ساعدت حد وقع في الشارع');return 'الراجل شكرك من قلبه (+سمعة)'}],['مش شغلتي 😶',()=>{S.karma-=1;return 'مشيت وخلاص..'}]]},
  {e:'🎫',t:'واحد بيعرض عليك ورقة يانصيب بـ ١٠ ج',a:[['اشتريها 🎫',()=>{if(S.cash<10)return 'معاكش ١٠ ج! 🥲';S.cash-=10;if(Math.random()<.3){S.cash+=60;log('يانصيب كسبان! +٦٠ ج');return '🎉 كسبت ٦٠ ج!!'}log('ورقة يانصيب خسرت');return 'خسرت.. الورقة فاضية 😅'}],['لأ شكرًا 🚫',()=>'قرار حكيم غالبًا 😄']]},
+ {e:'☕',t:'علي بياديك: يلا ناخد قهوة على الرصيف؟',a:[['يلا بينا ☕ (٥ ج)',()=>{if(S.cash<5)return 'معاكش ٥ ج للقهوة! 🥲';S.cash-=5;S.rel.ali=Math.min(10,S.rel.ali+2);log('قعدت قهوة مع علي');return 'ونستك يا معلم ☕ (+علاقة مع علي)'}],['مشغول النهاردة 🏃',()=>{S.rel.ali=Math.max(-5,S.rel.ali-1);return 'علي: عيش يا وحش 😅'}]]},
  {e:'🧺',t:'البقال سلّم عليك بحفاوة وقالك: خد دول من عندنا يا ابن الناس',need:4,a:[['خد الهدية 🎁',()=>{S.cash+=10;S.karma+=1;log('البقال كرّمك بهدية (+١٠ ج)');return 'كرم أهل البلد ❤️ (+١٠ ج)'}],['اشكره وامشي 🙏',()=>{S.karma+=1;return 'الكلمة الحلوة صدقة 😊 (+سمعة)'}]]},
 ];
 let evtT=40;
@@ -450,12 +452,12 @@ const MSGS=[
  {f:'المدير 👔',t:'شيفتك النهاردة كان كويس. كده عاوزك',r:'شكرًا 🙏'},
  {f:'البنك 🏦',t:'تذكير: الفايدة على القرض بتتحسب يوميًا. سدد في الوقت',r:'تمام، هسدد'},
 ];
-function pushMsg(){const m=MSGS[Math.floor(Math.random()*MSGS.length)];S.msgs.push({f:m.f,t:m.t,d:S.day,gift:m.gift||0,me:null})}
+function pushMsg(){if(S.rel&&S.rel.mama<=-2&&Math.random()<.5){S.msgs.push({f:'ماما 👩‍🦳',t:'مبيتردش عليا ليه؟ قلقت عليك 😟',d:S.day,gift:0,me:null});return}const m=MSGS[Math.floor(Math.random()*MSGS.length)];let g=m.gift||0;if(g&&m.f.includes('ماما')&&S.rel&&S.rel.mama>=6)g=80;S.msgs.push({f:m.f,t:m.t,d:S.day,gift:g,me:null})}
 function openPhone(){const p=document.getElementById('phone');p.style.display='flex';phoneHome()}
 function closePhone(){document.getElementById('phone').style.display='none'}
 function phoneHome(){
  document.getElementById('phoneScr').innerHTML=`<h3>📱 موبايلي</h3><div class="apps">
-  ${[['msgs','💬','الرسائل'],['map','🗺️','الخريطة'],['wallet','💵','المحفظة'],['bank','🏦','البنك'],['stocks','📈','البورصة'],['work','💼','الشغل'],['cam','📷','الكاميرا'],['set','⚙️','الإعدادات']].map(a=>`<div class="app" onclick="openApp('${a[0]}')"><div class="ic">${a[1]}</div>${a[2]}</div>`).join('')}
+  ${[['msgs','💬','الرسائل'],['map','🗺️','الخريطة'],['wallet','💵','المحفظة'],['bank','🏦','البنك'],['stocks','📈','البورصة'],['work','💼','الشغل'],['cam','📷','الكاميرا'],['rel','👥','العلاقات'],['set','⚙️','الإعدادات']].map(a=>`<div class="app" onclick="openApp('${a[0]}')"><div class="ic">${a[1]}</div>${a[2]}</div>`).join('')}
  </div><div style="text-align:center;margin-top:16px;font-size:11px;color:#667;sans-serif">${fmt(S.cash)} كاش · يوم ${S.day}</div>`;
 }
 function openApp(a){
@@ -491,6 +493,13 @@ function openApp(a){
   </div>
   <div style="font-size:11px;color:#9fb2c1;margin-top:8px;text-align:center">${S.photos.length}/12 صورة</div>`;
  }
+ if(a==='rel'){
+  if(!S.rel)S.rel={ali:0,mama:0};
+  const hearts=v=>{const n=Math.max(0,Math.min(10,v));return '❤️'.repeat(Math.ceil(n/2))+'🤍'.repeat(5-Math.ceil(n/2))};
+  s.innerHTML=`<h3>👥 العلاقات</h3>
+  ${[['mama','ماما 👩‍🦳','دمها خفيف وبتقلق عليك'],['ali','علي 🤜','صاحبك من زمان']].map(p=>`<div class="msg"><b>${p[1]}</b> — ${p[2]}<br>${hearts(S.rel[p[0]])} <span style="font-size:11px;color:#9fb2c1">(${S.rel[p[0]]})</span><br><button class="phbtn" style="padding:6px;margin-top:6px" onclick="bumpRel('${p[0]}')">✉️ ابعت رسالة حلوة</button></div>`).join('')}
+  <div class="msg" style="font-size:11px;color:#9fb2c1">رد على رسايلهم عشان تقرّب منهم. ماما بتوّل أكتر لما تكون قريب منها ❤️</div>`;
+ }
  if(a==='set'){
   s.innerHTML=`<h3>⚙️ الإعدادات</h3>
   <div class="msg"><b>جودة الجرافيك</b><br>منخفضة للموبايلات الضعيفة، عالية للقوية.</div>
@@ -507,7 +516,22 @@ function takePhoto(){if(!S.photos)S.photos=[];const p=window.CITY3D&&CITY3D.snap
  save();openApp('cam');toast('📸 اتصورت!')}
 function viewPhoto(i){const s=document.getElementById('phoneScr');if(!S.photos||!S.photos[i])return;
  s.innerHTML=`<h3>📷 صورة ${i+1}</h3><img src="${S.photos[i]}" style="width:100%;border-radius:12px"><button class="phbtn" style="margin-top:10px" onclick="openApp('cam')">رجوع</button>`}
+function bumpRel(p){
+ if(!S.rel)S.rel={ali:0,mama:0};
+ if(S.rel[p]>=10)return toast('علاقتكم في القمة ❤️');
+ S.rel[p]++;
+ const who=p==='mama'?'ماما 👩‍🦳':'علي 🤜';
+ const mine=p==='mama'?'وحشتيني يا ماما ❤️':'عامل ايه يا صاحبي 😎';
+ const reply=p==='mama'?'وحشتني أوي يا حبيبي! كل كويس؟ ❤️':'يا معلم نورت! قهوة بكرة؟ 😄';
+ S.msgs.push({f:who,t:reply,d:S.day,gift:0,me:mine});
+ log(`بعتت رسالة لـ${p==='mama'?'ماما':'علي'} (+علاقة)`);
+ toast('وصلت الرسالة وردوا عليك ❤️');
+ save();openApp('rel');
+}
 function replyMsg(i){const m=S.msgs[i];if(!m||m.me)return;const src=MSGS.find(x=>x.t===m.t);m.me=(src&&src.r)||'تمام 👍';
+ if(!S.rel)S.rel={ali:0,mama:0};
+ if(m.f.includes('ماما'))S.rel.mama=Math.min(10,S.rel.mama+1);
+ if(m.f.includes('علي'))S.rel.ali=Math.min(10,S.rel.ali+1);
  if(m.gift&&!m.done){S.cash+=m.gift;m.done=true;log(`ماما بعتتلك ${fmt(m.gift)} حوالة ❤️`);toast(`وصلك ${fmt(m.gift)} 🎁`)}
  save();openApp('msgs');render()}
 function pickJob(id){const j=JOBS.find(x=>x.id===id);if(j.need>S.lvl){toast(`محتاج لفل ${j.need} عشان الشغلانة دي`);return}S.job=id;log(`اشتغلت ${j.t}`);save();render()}
