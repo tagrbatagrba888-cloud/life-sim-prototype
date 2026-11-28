@@ -83,6 +83,7 @@ function makeLamp(){
 }
 
 // ---- points of interest: real places you walk into ----
+const poiBeams={};
 const POIS=[
  {id:'office',label:'🏢 المكتب',x:-40,z:-24,color:0x3b82f6},
  {id:'bank',label:'🏦 البنك',x:40,z:-14,color:0x16a34a},
@@ -105,7 +106,7 @@ function buildPois(){
   const base=new THREE.Mesh(new THREE.BoxGeometry(3.4,2.2,3.4),new THREE.MeshStandardMaterial({color:0xf4efe8,roughness:.8}));
   base.position.y=1.1;base.castShadow=true;g.add(base);
   const beam=new THREE.Mesh(new THREE.CylinderGeometry(.55,.55,7,12),new THREE.MeshStandardMaterial({color:p.color,emissive:p.color,emissiveIntensity:.7,transparent:true,opacity:.5}));
-  beam.position.y=5.6;g.add(beam);
+  beam.position.y=5.6;g.add(beam);poiBeams[p.id]=beam;
   const lbl=makeLabel(p.label);lbl.position.y=10.2;g.add(lbl);
   g.position.set(p.x,0,p.z);scene.add(g);
  }
@@ -205,6 +206,12 @@ function applyDayTime(){
  sunRef.position.set(-80*Math.cos((dayTime-0.25)*2*Math.PI),8+55*Math.max(.04,day),30);
  hemiRef.intensity=0.18+0.6*day;
  for(const l of lamps)for(const ch of l.children)if(ch.isPointLight)ch.intensity=0.2+1.1*(1-day);
+ // streets empty out after dark; koshary cart becomes the late-night spot
+ const crowd=0.2+0.8*day;
+ for(let i=0;i<npcs.length;i++)npcs[i].visible=i<npcs.length*crowd;
+ for(let i=0;i<cars.length;i++)cars[i].visible=i<Math.max(1,cars.length*(0.35+0.65*day));
+ const fb=poiBeams['food'];
+ if(fb){fb.material.emissiveIntensity=0.7+2*(1-day);fb.scale.setScalar(1+0.5*(1-day))}
 }
 
 function makeRenderer(){
