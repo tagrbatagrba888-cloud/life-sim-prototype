@@ -87,6 +87,7 @@ const POIS=[
  {id:'bank',label:'🏦 البنك',x:40,z:-14,color:0x16a34a},
  {id:'stock',label:'📈 البورصة',x:-30,z:36,color:0xf59e0b},
  {id:'food',label:'🍲 عربة الكشري',x:14,z:44,color:0xef4444},
+ {id:'biz',label:'🏬 المحلات',x:-14,z:46,color:0x0d9488},
  {id:'home',label:'🏠 البيت',x:36,z:38,color:0x8b5cf6},
 ];
 function makeLabel(txt){
