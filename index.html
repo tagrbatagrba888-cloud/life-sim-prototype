@@ -144,6 +144,9 @@ const NEWS=[
 const DAY_MS=90000, EXPENSES=[['أكل',15],['سكن',25],['مواصلات',5]];
 let S=load()||{cash:200,bank:0,loan:0,day:1,xp:0,lvl:1,job:null,shifts:0,energy:4,hold:{},log:[],news:null,dayStart:Date.now(),quality:'med'};
 if(S.karma==null)S.karma=0;
+function karmaTier(){const k=S.karma||0;return k<=-3?'وحشة 😬':k>=8?'ممتازة 🌟':k>=4?'كويسة 🙂':'عادية 😐'}
+function karmaMult(){const k=S.karma||0;return k<=-3?1.2:k>=4?0.9:1}
+function kosharyPrice(){return Math.round(15*karmaMult())}
 if(!S.biz)S.biz={};
 if(!S.msgs)S.msgs=[];
 if(!S.quality)S.quality='med';
@@ -282,7 +285,7 @@ window.CITY3D_ON_NEAR=p=>{
  const key=p?p.id:'';if(key===lastPoiBtn)return;lastPoiBtn=key;nearPoi=p;
  const b=document.getElementById('poi-btn');if(!b)return;
  b.style.display=p?'block':'none';
- if(p)b.textContent=(p.id==='__exit'?'🚪 اخرج للشارع':p.id==='__desk'?'🖥️ ابدأ الوردية':p.id==='__bed'?'🛏️ نام وابدأ يوم جديد':p.id==='food'?'🍲 كشري ١٥ج (+طاقة)':'🚪 ادخل: '+p.label);
+ if(p)b.textContent=(p.id==='__exit'?'🚪 اخرج للشارع':p.id==='__desk'?'🖥️ ابدأ الوردية':p.id==='__bed'?'🛏️ نام وابدأ يوم جديد':p.id==='food'?`🍲 كشري ${kosharyPrice()}ج (+طاقة)`:'🚪 ادخل: '+p.label);
 };
 let inside=false;
 function enterPoi(){
@@ -291,9 +294,10 @@ function enterPoi(){
  if(nearPoi.id==='__desk'){startMiniWork();return}
  if(nearPoi.id==='__bed'){sleepNight();return}
  if(nearPoi.id==='food'){
-  if(S.cash<15){toast('معاكش ١٥ ج للكشري 🥲');return}
+  const kp=kosharyPrice();
+  if(S.cash<kp){toast(`معاكش ${kp} ج للكشري 🥲`);return}
   if(S.energy>=ENMAX()){toast('طاقتك مليانة أصلاً 😄');return}
-  S.cash-=15;S.energy++;log('كلت كشري من العربة (+1 طاقة)');toast('كشري! ⚡ +1');questDone('koshary');save();render();return;
+  S.cash-=kp;S.energy++;log(`كلت كشري من العربة (+1 طاقة، ${kp} ج)`);toast('كشري! ⚡ +1');questDone('koshary');save();render();return;
  }
  if(window.CITY3D&&CITY3D.enter&&CITY3D.enter(nearPoi.id)){
   inside=true;
@@ -385,6 +389,7 @@ const EVENTS=[
  {e:'🐱',t:'قطة جعانة ميأو جنبك',a:[['اشتريلها أكل (٥ ج) 🍗',()=>{if(S.cash<5)return 'معاكش ٥ ج! 🥲';S.cash-=5;S.karma+=1;log('أطعمت قطة جعانة');return 'القطة مبسوطة وانت كمان 🐾 (+سمعة)'}],['كمّل مشيك 🚶',()=>'القطة بصتلك بصة طويلة..']]},
  {e:'🤕',t:'راجل وقع من على العجلة قدامك',a:[['ساعده 🚑',()=>{S.karma+=2;if(Math.random()<.5){S.cash+=20;log('ساعدت حد وقع — وهوّلك ٢٠ ج شكرًا');return 'الراجل سلّم على إيدك وهوّلك ٢٠ ج! 🎉'}log('ساعدت حد وقع في الشارع');return 'الراجل شكرك من قلبه (+سمعة)'}],['مش شغلتي 😶',()=>{S.karma-=1;return 'مشيت وخلاص..'}]]},
  {e:'🎫',t:'واحد بيعرض عليك ورقة يانصيب بـ ١٠ ج',a:[['اشتريها 🎫',()=>{if(S.cash<10)return 'معاكش ١٠ ج! 🥲';S.cash-=10;if(Math.random()<.3){S.cash+=60;log('يانصيب كسبان! +٦٠ ج');return '🎉 كسبت ٦٠ ج!!'}log('ورقة يانصيب خسرت');return 'خسرت.. الورقة فاضية 😅'}],['لأ شكرًا 🚫',()=>'قرار حكيم غالبًا 😄']]},
+ {e:'🧺',t:'البقال سلّم عليك بحفاوة وقالك: خد دول من عندنا يا ابن الناس',need:4,a:[['خد الهدية 🎁',()=>{S.cash+=10;S.karma+=1;log('البقال كرّمك بهدية (+١٠ ج)');return 'كرم أهل البلد ❤️ (+١٠ ج)'}],['اشكره وامشي 🙏',()=>{S.karma+=1;return 'الكلمة الحلوة صدقة 😊 (+سمعة)'}]]},
 ];
 let evtT=40;
 function showEvent(e){
@@ -407,7 +412,8 @@ setInterval(()=>{
  if(CITY3D.bus&&(CITY3D.bus.riding()||(CITY3D.drive&&CITY3D.drive.active())))return;
  evtT--;if(evtT>0)return;
  evtT=45+Math.floor(Math.random()*30);
- showEvent(EVENTS[Math.floor(Math.random()*EVENTS.length)]);
+ const pool=EVENTS.filter(e=>!e.need||(S.karma||0)>=e.need);
+ showEvent(pool[Math.floor(Math.random()*pool.length)]);
 },1000);
 window.__evt=()=>{evtT=0};
 function refreshCityHud(){const ch=document.getElementById('city-hud');if(!ch)return;
@@ -467,7 +473,7 @@ function openApp(a){
   const cols={200:'#3e7c4f',100:'#8b6f47',50:'#7a4a6b',20:'#4a5a8c',10:'#8c4a4a',5:'#5a6b4a',1:'#666a70'};
   let left=Math.round(S.cash),rows='';
   den.forEach(d=>{const n=Math.floor(left/d);left-=n*d;if(n>0)rows+=`<div style="display:flex;align-items:center;gap:10px;margin-bottom:7px"><div style="width:56px;height:28px;border-radius:5px;background:${cols[d]};display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;color:#fff;box-shadow:0 1px 3px #0009;border:1px solid #ffffff33">${d} ج</div><span style="font-size:12.5px;color:#cfd8df">× ${n}</span><span style="margin-inline-start:auto;font-size:12.5px;color:#9fb2c1">${fmt(d*n)}</span></div>`});
-  s.innerHTML=`<h3>💵 محفظتي</h3><div style="font-size:24px;font-weight:800;margin-bottom:12px">${fmt(S.cash)}</div>${rows||'<div class="msg">الكاش صفر.. روح اشتغل! 💪</div>'}<div class="msg" style="margin-top:10px"><b>في البنك:</b> ${fmt(S.bank)} — بيكسب فايدة كل يوم<br><b>⭐ سمعتك:</b> ${S.karma||0}${S.loan>0?`<br><b style="color:#e88">عليك قرض:</b> ${fmt(S.loan)}`:''}</div>`;
+  s.innerHTML=`<h3>💵 محفظتي</h3><div style="font-size:24px;font-weight:800;margin-bottom:12px">${fmt(S.cash)}</div>${rows||'<div class="msg">الكاش صفر.. روح اشتغل! 💪</div>'}<div class="msg" style="margin-top:10px"><b>في البنك:</b> ${fmt(S.bank)} — بيكسب فايدة كل يوم<br><b>⭐ سمعتك:</b> ${S.karma||0} · ${karmaTier()}${S.loan>0?`<br><b style="color:#e88">عليك قرض:</b> ${fmt(S.loan)}`:''}</div>`;
  }
  if(a==='bank'||a==='stocks'||a==='work'){closePhone();setTab(a)}
  if(a==='cam'){
