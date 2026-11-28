@@ -2,6 +2,7 @@
 let THREE=null, renderer=null, scene=null, camera=null, raf=0, active=false, built=false;
 let buildings=[], palms=[], lamps=[], keys={}, joy={x:0,y:0,on:false}, look={yaw:0,pitch:0,drag:false,lx:0,ly:0};
 let player={x:0,z:8}, quality='med', container=null, lastT=0;
+let sunRef=null, hemiRef=null, dayTime=0.4;
 
 const Q={
  low :{pr:0.7, shadow:false, blocks:5,  aa:false, lamps:false, fog:70,  npc:3,  cars:2},
@@ -181,12 +182,29 @@ function setupScene(){
  const hemi=new THREE.HemisphereLight(0xffe3b3,0x5a4a3a,.75);scene.add(hemi);
  const sun=new THREE.DirectionalLight(0xffd9a0,1.6);
  sun.position.set(-60,50,30);
+ sunRef=sun;hemiRef=hemi;
  if(q.shadow){sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-90;sun.shadow.camera.right=90;sun.shadow.camera.top=90;sun.shadow.camera.bottom=-90}
  scene.add(sun);
  const city=buildCity();scene.add(city);
  scene.userData.bounds=city.userData.bounds;
  buildPois();
  spawnLife();
+ applyDayTime();
+}
+
+// full Cairo day in ~4 real minutes: 0=midnight, 0.5=noon
+function applyDayTime(){
+ if(!scene||!sunRef)return;
+ const el=Math.sin((dayTime-0.25)*2*Math.PI); // +1 noon, -1 midnight
+ const day=Math.max(0,el);
+ const dayC=new THREE.Color(0x8ec3e0),duskC=new THREE.Color(0xf2b56b),nightC=new THREE.Color(0x0b1026);
+ const duskiness=Math.max(0,1-Math.abs(el)*3);
+ const c=el>0?nightC.clone().lerp(dayC,Math.min(1,el*2.2)).lerp(duskC,duskiness*.8):nightC.clone();
+ scene.background=c;scene.fog.color.copy(c);
+ sunRef.intensity=0.12+1.5*day;
+ sunRef.position.set(-80*Math.cos((dayTime-0.25)*2*Math.PI),8+55*Math.max(.04,day),30);
+ hemiRef.intensity=0.18+0.6*day;
+ for(const l of lamps)for(const ch of l.children)if(ch.isPointLight)ch.intensity=0.2+1.1*(1-day);
 }
 
 function makeRenderer(){
@@ -238,6 +256,7 @@ function loop(t){
  if(!active){raf=0;return}
  raf=requestAnimationFrame(loop);
  const dt=Math.min(.05,(t-lastT)/1000||0);lastT=t;
+ dayTime=(dayTime+dt/240)%1;applyDayTime();
  const sp=(keys['shift']?10:5.5)*dt;
  let fwd=(keys['w']||keys['arrowup']?1:0)-(keys['s']||keys['arrowdown']?1:0)-joy.y;
  let str=(keys['d']||keys['arrowright']?1:0)-(keys['a']||keys['arrowleft']?1:0)+joy.x;
@@ -294,6 +313,7 @@ window.CITY3D={
   remove(id){const r=remote[id];if(r){scene.remove(r);delete remote[id]}},
   count(){return Object.keys(remote).length},
  },
+ time(v){ if(v==null)return dayTime; dayTime=v; applyDayTime(); },
  bus:{
   near(){ if(!scene||riding)return null;
    let best=null,bd=25;
