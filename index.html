@@ -282,13 +282,14 @@ window.CITY3D_ON_NEAR=p=>{
  const key=p?p.id:'';if(key===lastPoiBtn)return;lastPoiBtn=key;nearPoi=p;
  const b=document.getElementById('poi-btn');if(!b)return;
  b.style.display=p?'block':'none';
- if(p)b.textContent=(p.id==='__exit'?'🚪 اخرج للشارع':p.id==='__desk'?'🖥️ ابدأ الوردية':p.id==='food'?'🍲 كشري ١٥ج (+طاقة)':'🚪 ادخل: '+p.label);
+ if(p)b.textContent=(p.id==='__exit'?'🚪 اخرج للشارع':p.id==='__desk'?'🖥️ ابدأ الوردية':p.id==='__bed'?'🛏️ نام وابدأ يوم جديد':p.id==='food'?'🍲 كشري ١٥ج (+طاقة)':'🚪 ادخل: '+p.label);
 };
 let inside=false;
 function enterPoi(){
  if(!nearPoi)return;
  if(nearPoi.id==='__exit'){if(window.CITY3D&&CITY3D.exit)CITY3D.exit();inside=false;nearPoi=null;lastPoiBtn='X';return}
  if(nearPoi.id==='__desk'){startMiniWork();return}
+ if(nearPoi.id==='__bed'){sleepNight();return}
  if(nearPoi.id==='food'){
   if(S.cash<15){toast('معاكش ١٥ ج للكشري 🥲');return}
   if(S.energy>=ENMAX()){toast('طاقتك مليانة أصلاً 😄');return}
@@ -419,6 +420,12 @@ function rideBus(){
  if(S.cash<fare){toast(`معاكش ${fare} ج أجرة الميكروباص 🥲`);return}
  if(!CITY3D.bus.near()){toast('مفيش ميكروباص عدّى دلوقتي — استنى لحظة 🚌');return}
  S.cash-=fare;CITY3D.bus.ride();lastRideBtn='X';log(`ركبت الميكروباص (${fare}ج)`);toast(fare>5?'أجرة ليلية 🌙 ركبت 🚌':'ركبت 🚌 اتفرج على المدينة');questDone('bus');save();hud();refreshCityHud();
+}
+function sleepNight(){
+ newDay();
+ if(window.CITY3D&&CITY3D.time)CITY3D.time(0.34);
+ toast('😴 نمت كويس وصحيت على يوم جديد ☀️');
+ save();hud();refreshCityHud();
 }
 function toggleFS(){const d=document;if(d.fullscreenElement){d.exitFullscreen()}else if(d.documentElement.requestFullscreen){d.documentElement.requestFullscreen().catch(()=>{})}}
 /* ---------- in-game phone ---------- */
