@@ -283,7 +283,7 @@ function openPhone(){const p=document.getElementById('phone');p.style.display='f
 function closePhone(){document.getElementById('phone').style.display='none'}
 function phoneHome(){
  document.getElementById('phoneScr').innerHTML=`<h3>📱 موبايلي</h3><div class="apps">
-  ${[['msgs','💬','الرسائل'],['map','🗺️','الخريطة'],['bank','🏦','البنك'],['stocks','📈','البورصة'],['work','💼','الشغل'],['set','⚙️','الإعدادات']].map(a=>`<div class="app" onclick="openApp('${a[0]}')"><div class="ic">${a[1]}</div>${a[2]}</div>`).join('')}
+  ${[['msgs','💬','الرسائل'],['map','🗺️','الخريطة'],['wallet','💵','المحفظة'],['bank','🏦','البنك'],['stocks','📈','البورصة'],['work','💼','الشغل'],['set','⚙️','الإعدادات']].map(a=>`<div class="app" onclick="openApp('${a[0]}')"><div class="ic">${a[1]}</div>${a[2]}</div>`).join('')}
  </div><div style="text-align:center;margin-top:16px;font-size:11px;color:#667;sans-serif">${fmt(S.cash)} كاش · يوم ${S.day}</div>`;
 }
 function openApp(a){
@@ -301,6 +301,13 @@ function openApp(a){
   POI.forEach(p=>{x.fillStyle=p[3];x.beginPath();x.arc(px(p[1]),pz(p[2]),5,0,7);x.fill();x.fillStyle='#cfd8df';x.font='10px Tahoma';x.textAlign='center';x.fillText(p[0],px(p[1]),pz(p[2])-8)});
   const pos=(window.CITY3D&&CITY3D.pos)?CITY3D.pos():{x:0,z:8};
   x.fillStyle='#fff';x.beginPath();x.arc(px(pos.x),pz(pos.z),5,0,7);x.fill();
+ }
+ if(a==='wallet'){
+  const den=[200,100,50,20,10,5,1];
+  const cols={200:'#3e7c4f',100:'#8b6f47',50:'#7a4a6b',20:'#4a5a8c',10:'#8c4a4a',5:'#5a6b4a',1:'#666a70'};
+  let left=Math.round(S.cash),rows='';
+  den.forEach(d=>{const n=Math.floor(left/d);left-=n*d;if(n>0)rows+=`<div style="display:flex;align-items:center;gap:10px;margin-bottom:7px"><div style="width:56px;height:28px;border-radius:5px;background:${cols[d]};display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;color:#fff;box-shadow:0 1px 3px #0009;border:1px solid #ffffff33">${d} ج</div><span style="font-size:12.5px;color:#cfd8df">× ${n}</span><span style="margin-inline-start:auto;font-size:12.5px;color:#9fb2c1">${fmt(d*n)}</span></div>`});
+  s.innerHTML=`<h3>💵 محفظتي</h3><div style="font-size:24px;font-weight:800;margin-bottom:12px">${fmt(S.cash)}</div>${rows||'<div class="msg">الكاش صفر.. روح اشتغل! 💪</div>'}<div class="msg" style="margin-top:10px"><b>في البنك:</b> ${fmt(S.bank)} — بيكسب فايدة كل يوم${S.loan>0?`<br><b style="color:#e88">عليك قرض:</b> ${fmt(S.loan)}`:''}</div>`;
  }
  if(a==='bank'||a==='stocks'||a==='work'){closePhone();setTab(a)}
  if(a==='set'){
