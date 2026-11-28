@@ -4,9 +4,9 @@ let buildings=[], palms=[], lamps=[], keys={}, joy={x:0,y:0,on:false}, look={yaw
 let player={x:0,z:8}, quality='med', container=null, lastT=0;
 
 const Q={
- low :{pr:0.7, shadow:false, blocks:5,  aa:false, lamps:false, fog:70},
- med :{pr:1.2, shadow:true,  blocks:7,  aa:true,  lamps:false, fog:95},
- high:{pr:Math.min(devicePixelRatio||1,2), shadow:true, blocks:9, aa:true, lamps:true, fog:120},
+ low :{pr:0.7, shadow:false, blocks:5,  aa:false, lamps:false, fog:70,  npc:3,  cars:2},
+ med :{pr:1.2, shadow:true,  blocks:7,  aa:true,  lamps:false, fog:95,  npc:7,  cars:4},
+ high:{pr:Math.min(devicePixelRatio||1,2), shadow:true, blocks:9, aa:true, lamps:true, fog:120, npc:12, cars:6},
 };
 
 async function loadThree(){
@@ -109,6 +109,62 @@ function buildPois(){
   g.position.set(p.x,0,p.z);scene.add(g);
  }
 }
+let npcs=[], cars=[];
+function makePerson(){
+ const g=new THREE.Group();
+ const shirt=[0xc0392b,0x2980b9,0x27ae60,0x8e44ad,0xd35400,0x16a085][Math.floor(Math.random()*6)];
+ const legs=new THREE.Mesh(new THREE.CylinderGeometry(.3,.34,.55,8),new THREE.MeshStandardMaterial({color:0x2c3e50,roughness:.95}));
+ legs.position.y=.42;g.add(legs);
+ const body=new THREE.Mesh(new THREE.CylinderGeometry(.32,.38,1.1,8),new THREE.MeshStandardMaterial({color:shirt,roughness:.9}));
+ body.position.y=1.05;g.add(body);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.24,8,8),new THREE.MeshStandardMaterial({color:0xd9a066,roughness:.8}));
+ head.position.y=1.9;g.add(head);
+ return g;
+}
+function makeCar(micro){
+ const g=new THREE.Group();
+ const col=micro?0xf0f0f0:[0xc0392b,0x2980b9,0xf39c12,0x7f8c8d][Math.floor(Math.random()*4)];
+ const body=new THREE.Mesh(new THREE.BoxGeometry(micro?3.4:2.6,micro?1.5:1.0,micro?1.5:1.3),new THREE.MeshStandardMaterial({color:col,roughness:.6,metalness:.3}));
+ body.position.y=micro?1.0:.75;g.add(body);
+ const cab=new THREE.Mesh(new THREE.BoxGeometry(micro?3.0:1.4,micro?.8:.7,micro?1.3:1.1),new THREE.MeshStandardMaterial({color:micro?0x2244aa:0x1a2630,roughness:.3,metalness:.5}));
+ cab.position.set(micro?0:-.2,micro?1.9:1.35,0);g.add(cab);
+ const wg=new THREE.CylinderGeometry(.3,.3,.25,8),wm=new THREE.MeshStandardMaterial({color:0x151515});
+ [[1,1],[1,-1],[-1,1],[-1,-1]].forEach(p=>{const w=new THREE.Mesh(wg,wm);w.rotation.x=Math.PI/2;w.position.set(p[0]*(micro?1.2:.9),.3,p[1]*(micro?.7:.55));g.add(w)});
+ return g;
+}
+function spawnLife(){
+ npcs=[];cars=[];
+ const q=Q[quality],blk=26;
+ for(let i=0;i<q.npc;i++){
+  const p=makePerson();
+  p.userData={cx:(Math.floor(Math.random()*q.blocks)-q.blocks/2)*blk+13, cz:(Math.floor(Math.random()*q.blocks)-q.blocks/2)*blk+13, t:Math.random()*160, sp:.8+Math.random()*.7};
+  scene.add(p);npcs.push(p);
+ }
+ for(let i=0;i<q.cars;i++){
+  const micro=i%3===2, c=makeCar(micro);
+  c.userData={z:(i%2?1:-1)*(13+(i>>1)*blk), x:(Math.random()*2-1)*80, dir:i%2?1:-1, sp:micro?6.5+Math.random()*2:8.5+Math.random()*4};
+  c.rotation.y=c.userData.dir>0?Math.PI/2:-Math.PI/2;
+  scene.add(c);cars.push(c);
+ }
+}
+function animateLife(dt){
+ const per=48;
+ for(const p of npcs){
+  const u=p.userData;u.t+=dt*u.sp*2.2;
+  const s=u.t%(per*4);let dx,dz,rx,rz;
+  if(s<per){dx=s-per/2;dz=-per/2;rx=1;rz=0}
+  else if(s<per*2){dx=per/2;dz=s-per-per/2;rx=0;rz=1}
+  else if(s<per*3){dx=per*2.5-s;dz=per/2;rx=-1;rz=0}
+  else{dx=-per/2;dz=per*3.5-s;rx=0;rz=-1}
+  p.position.set(u.cx+dx*.45,0,u.cz+dz*.45);
+  p.rotation.y=Math.atan2(rx,rz);
+ }
+ for(const c of cars){
+  const u=c.userData;u.x+=u.dir*u.sp*dt;
+  if(u.x>130)u.x=-130; if(u.x<-130)u.x=130;
+  c.position.set(u.x,0,u.z);
+ }
+}
 function setupScene(){
  const q=Q[quality];
  scene=new THREE.Scene();
@@ -123,6 +179,7 @@ function setupScene(){
  const city=buildCity();scene.add(city);
  scene.userData.bounds=city.userData.bounds;
  buildPois();
+ spawnLife();
 }
 
 function makeRenderer(){
@@ -187,6 +244,7 @@ function loop(t){
  let near=null;
  for(const p of POIS){const dx=p.x-player.x,dz=p.z-player.z;if(dx*dx+dz*dz<49){near=p;break}}
  if(window.CITY3D_ON_NEAR)window.CITY3D_ON_NEAR(near);
+ animateLife(dt);
  camera.rotation.set(0,0,0);camera.rotation.order='YXZ';
  camera.rotation.y=look.yaw+Math.PI;camera.rotation.x=look.pitch;
  renderer.render(scene,camera);
