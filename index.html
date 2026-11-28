@@ -377,7 +377,7 @@ function trySlot(n){
  try{
   peer=new Peer('lifesim-city-'+n);
   peer.on('open',()=>{ peer.on('connection',setupConn);
-   for(let i=0;i<12;i++){ if(i===n)continue;
+   for(let i=0;i<n;i++){
     try{const c=peer.connect('lifesim-city-'+i); c.on('open',()=>setupConn(c));}catch(e){}
    }});
   peer.on('error',e=>{ if(e.type==='unavailable-id'){try{peer.destroy()}catch(_){};trySlot(n+1)} });
