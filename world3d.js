@@ -162,7 +162,7 @@ function buildPois(){
   g.position.set(p.x,0,p.z);scene.add(g);
  }
 }
-let npcs=[], cars=[], remote={}, riding=null;
+let npcs=[], cars=[], remote={}, riding=null, driving=null, dSpeed=0, fareT=0, fareSum=0;
 let bubble=null, bubbleNpc=null, bubbleUntil=0, bubbleT=0;
 let raining=false, rainPts=null, rainRoll=0;
 const NPC_LINES=['صباح الفل! 🌸','الزحمة مش طبيعية النهاردة','رايح الشغل 🏃','إيه الأخبار يا باشا؟','الكشري هنا جامد 🍲','يلا بينا 🚶','الجو جميل النهاردة ☀️','مستني الميكروباص 🚌'];
@@ -266,13 +266,14 @@ function animateLife(dt){
   p.rotation.y=Math.atan2(rx,rz);
  }
  for(const c of cars){
-  const u=c.userData;u.x+=u.dir*u.sp*dt;
+  const u=c.userData;if(u.driven)continue;
+  u.x+=u.dir*u.sp*dt;
   if(u.x>130)u.x=-130; if(u.x<-130)u.x=130;
   c.position.set(u.x,0,u.z);
  }
 }
 function setupScene(){
- riding=null;
+ riding=null;driving=null;dSpeed=0;fareT=0;
  const q=Q[quality];
  scene=new THREE.Scene();
  scene.background=new THREE.Color(0xf2b56b); // Cairo dusk
@@ -372,14 +373,30 @@ function loop(t){
  const mx=Math.sin(look.yaw)*fwd+Math.cos(look.yaw)*str;
  const mz=Math.cos(look.yaw)*fwd-Math.sin(look.yaw)*str;
  const b=scene.userData.bounds;
+ if(driving){
+  if(!cars.includes(driving)||interior){driving=null;dSpeed=0}
+  else{
+   const u=driving.userData;
+   if(u.h===undefined)u.h=driving.rotation.y;
+   dSpeed+=(fwd*16-dSpeed)*Math.min(1,dt*2.2);
+   u.h-=str*dt*1.7*Math.max(-1,Math.min(1,dSpeed/6));
+   u.x=Math.max(-b,Math.min(b,u.x+Math.sin(u.h)*dSpeed*dt));
+   u.z=Math.max(-b,Math.min(b,u.z+Math.cos(u.h)*dSpeed*dt));
+   driving.position.set(u.x,0,u.z);driving.rotation.y=u.h;
+   player.x=u.x;player.z=u.z;
+   if(Math.abs(dSpeed)>3){fareT+=dt;if(fareT>=20){fareT=0;fareSum+=(dayTime<0.25||dayTime>0.75)?12:8}}
+   look.yaw=u.h;look.pitch=-0.18;
+  }
+ }
  if(riding){
   if(!cars.includes(riding))riding=null;
   else{player.x=riding.position.x;player.z=riding.position.z+1.4}
- }else{
+ }else if(!driving){
  player.x=Math.max(-b,Math.min(b,player.x+mx*sp));
  player.z=Math.max(-b,Math.min(b,player.z+mz*sp));
  }
  camera.position.set(player.x,1.7,player.z);
+ if(driving)camera.position.set(player.x-Math.sin(look.yaw)*10,4.6,player.z-Math.cos(look.yaw)*10);
  let near=null;
  if(interior){
   const dx=player.x,dz=player.z-6.8;
@@ -432,10 +449,10 @@ window.CITY3D={
  },
  time(v){ if(v==null)return dayTime; dayTime=v; applyDayTime(); },
  inside(){return interior},
- _dbg(){return{bubbleT:+bubbleT.toFixed(1),bubble:!!bubble,nearN:npcs.filter(p=>p.visible&&(p.position.x-player.x)**2+(p.position.z-player.z)**2<324).length}},
+ _dbg(){return{bubbleT:+bubbleT.toFixed(1),bubble:!!bubble,nearN:npcs.filter(p=>p.visible&&(p.position.x-player.x)**2+(p.position.z-player.z)**2<324).length,drv:!!driving,spd:+dSpeed.toFixed(1),fare:fareSum}},
  rain(v){ if(v==null)return raining; rainRoll=v?76:0; },
  enter(id){
-  if(!INTERIORS[id]||interior||!scene)return false;
+  if(!INTERIORS[id]||interior||!scene||driving)return false;
   savedStreet={x:player.x,z:player.z,yaw:look.yaw};
   for(const ch of scene.children)ch.visible=false;
   interiorGroup=buildInterior(id);scene.add(interiorGroup);
@@ -461,6 +478,25 @@ window.CITY3D={
   ride(){const b=this.near();if(!b)return false;riding=b;return true},
   leave(){riding=null},
   riding(){return !!riding},
+ },
+ drive:{
+  near(){ if(!scene||riding||driving)return null;
+   let best=null,bd=25;
+   for(const c of cars){ if(!c.userData.micro)continue;
+    const dx=c.position.x-player.x,dz=c.position.z-player.z,d=dx*dx+dz*dz;
+    if(d<bd){bd=d;best=c} }
+   return best },
+  enter(){ const b=this.near(); if(!b)return false;
+   driving=b;b.userData.driven=true;if(b.userData.h===undefined)b.userData.h=b.rotation.y;dSpeed=0;fareT=0;return true },
+  exit(){ if(!driving)return false;
+   const b=driving;driving=null;dSpeed=0;
+   b.userData.driven=false;
+   player.x=b.position.x+2.2;player.z=b.position.z+2.2;
+   return true },
+  active(){return !!driving},
+  speed(){return Math.abs(dSpeed)},
+  earned(){return fareSum},
+  collect(){const s=fareSum;fareSum=0;return s},
  },
 };
 
