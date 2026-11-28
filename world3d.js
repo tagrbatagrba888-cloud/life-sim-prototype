@@ -1,6 +1,7 @@
 // محاكي الحياة الواقعية - 3D city module (Three.js, free/CC0 procedural assets)
 let THREE=null, renderer=null, scene=null, camera=null, raf=0, active=false, built=false;
 let buildings=[], palms=[], lamps=[], keys={}, joy={x:0,y:0,on:false,id:null}, look={yaw:0,pitch:0,dragId:null,lx:0,ly:0};
+let camPos={x:0,y:2.7,z:2}, lastDragT=0;
 let player={x:0,z:8}, quality='med', container=null, lastT=0;
 let sunRef=null, hemiRef=null, dayTime=0.4;
 
@@ -20,9 +21,14 @@ function facadeTexture(w,h,base,lit){
  const c=document.createElement('canvas');c.width=64;c.height=128;
  const g=c.getContext('2d');
  g.fillStyle=base;g.fillRect(0,0,64,128);
- for(let y=8;y<120;y+=14)for(let x=6;x<56;x+=12){
-  g.fillStyle=Math.random()<lit?'#ffd98a':'#1c2733';
+ g.fillStyle='rgba(0,0,0,.12)';for(let y=6;y<128;y+=14)g.fillRect(0,y,64,2); // slab lines
+ g.fillStyle='rgba(60,50,40,.9)';g.fillRect(0,110,64,18); // ground-floor shops
+ g.fillStyle='#ffe9b0';g.fillRect(5,114,15,10);g.fillRect(42,114,15,10);
+ g.fillStyle='rgba(255,255,255,.25)';g.fillRect(0,0,64,3); // roof lip
+ for(let y=8;y<106;y+=14)for(let x=6;x<56;x+=12){
+  g.fillStyle=Math.random()<lit?'#ffd98a':'#22303d';
   g.fillRect(x,y,7,9);
+  g.strokeStyle='rgba(0,0,0,.35)';g.strokeRect(x-.5,y-.5,8,10);
  }
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
 }
@@ -53,9 +59,12 @@ function buildCity(){
  }
  // ground
  const gTex=(()=>{const c=document.createElement('canvas');c.width=256;c.height=256;const g=c.getContext('2d');
-  g.fillStyle='#8d8578';g.fillRect(0,0,256,256);
-  g.fillStyle='#3a3f44';g.fillRect(0,100,256,56); // road
-  g.fillStyle='#d8cfb9';for(let x=8;x<256;x+=32)g.fillRect(x,124,16,4); // lane marks
+  g.fillStyle='#9a9080';g.fillRect(0,0,256,256); // dusty ground
+  g.fillStyle='#b5a98f';g.fillRect(0,84,256,16);g.fillRect(0,156,256,16); // sidewalks
+  g.fillStyle='#3d4248';g.fillRect(0,100,256,56); // road
+  g.fillStyle='#7d7466';g.fillRect(0,98,256,2);g.fillRect(0,156,256,2); // curbs
+  g.fillStyle='#e8e2cf';for(let x=8;x<256;x+=32)g.fillRect(x,126,16,4); // lane marks
+  for(let i=0;i<420;i++){g.fillStyle='rgba(0,0,0,'+(Math.random()*.09)+')';g.fillRect(Math.random()*256,Math.random()*256,1,1)} // grime
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(B,B);t.colorSpace=THREE.SRGBColorSpace;return t})();
  const ground=new THREE.Mesh(new THREE.PlaneGeometry(B*pitch+80,B*pitch+80),new THREE.MeshStandardMaterial({map:gTex,roughness:1}));
  ground.rotation.x=-Math.PI/2;ground.receiveShadow=q.shadow;city.add(ground);
@@ -312,6 +321,7 @@ function setupScene(){
  buildPois();
  spawnLife();
  selfBody=makePerson();
+ camPos.x=player.x-Math.sin(look.yaw)*5.2;camPos.y=2.7;camPos.z=player.z-Math.cos(look.yaw)*5.2;
  if(typeof S!=='undefined'&&S.outfit)selfBody.children[1].material.color.set(S.outfit);
  scene.add(selfBody);
  rainPts=makeRain();scene.add(rainPts);
@@ -361,7 +371,7 @@ function bindInput(cv){
  if(inputBound)return;inputBound=true;
  cv.addEventListener('pointerdown',e=>{if(e.target===cv&&look.dragId==null){look.dragId=e.pointerId;look.lx=e.clientX;look.ly=e.clientY}});
  addEventListener('pointermove',e=>{if(e.pointerId!==look.dragId)return;
-  look.yaw-=(e.clientX-look.lx)*.005;look.pitch=Math.max(-1.2,Math.min(1.2,look.pitch-(e.clientY-look.ly)*.004));
+  look.yaw-=(e.clientX-look.lx)*.005;look.pitch=Math.max(-1.2,Math.min(1.2,look.pitch-(e.clientY-look.ly)*.004));lastDragT=performance.now();
   look.lx=e.clientX;look.ly=e.clientY});
  addEventListener('pointerup',e=>{if(e.pointerId===look.dragId)look.dragId=null});
  addEventListener('pointercancel',e=>{if(e.pointerId===look.dragId)look.dragId=null});
@@ -421,11 +431,24 @@ function loop(t){
   if(!cars.includes(riding))riding=null;
   else{player.x=riding.position.x;player.z=riding.position.z+1.4}
  }else if(!driving){
+ // auto swing camera behind the direction you walk
+ if(ln>.25&&performance.now()-lastDragT>700){const des=Math.atan2(mx,mz);let dd=des-look.yaw;while(dd>Math.PI)dd-=2*Math.PI;while(dd<-Math.PI)dd+=2*Math.PI;look.yaw+=dd*Math.min(1,dt*3.2)}
  player.x=Math.max(-b,Math.min(b,player.x+mx*sp));
  player.z=Math.max(-b,Math.min(b,player.z+mz*sp));
  }
- camera.position.set(player.x,1.7,player.z);
- if(driving)camera.position.set(player.x-Math.sin(look.yaw)*10,4.6,player.z-Math.cos(look.yaw)*10);
+ // third-person follow camera: smooth, pulls in when a building blocks it
+ const tpD=driving?10:(interior?3.0:5.2), tpH=driving?4.6:2.7;
+ let tpx=player.x-Math.sin(look.yaw)*tpD, tpz=player.z-Math.cos(look.yaw)*tpD;
+ let tpy=tpH+Math.sin(Math.max(-.6,Math.min(1.2,look.pitch)))*tpD*.7;
+ if(!interior){for(let bi=0;bi<buildings.length;bi++){const m=buildings[bi],gp=m.geometry.parameters,hw=gp.width/2+.5,hd=gp.depth/2+.5;
+  if(Math.abs(tpx-m.position.x)<hw&&Math.abs(tpz-m.position.z)<hd&&tpy<gp.height){
+   let d2=tpD;for(let k=0;k<7;k++){d2*=.62;tpx=player.x-Math.sin(look.yaw)*d2;tpz=player.z-Math.cos(look.yaw)*d2;if(!(Math.abs(tpx-m.position.x)<hw&&Math.abs(tpz-m.position.z)<hd))break}
+   if(tpy>gp.height)tpy=gp.height+1;
+  }}}
+ const ck=Math.min(1,dt*7);
+ camPos.x+=(tpx-camPos.x)*ck;camPos.y+=(tpy-camPos.y)*ck;camPos.z+=(tpz-camPos.z)*ck;
+ camera.position.copy(camPos);
+ camera.lookAt(player.x,driving?1.2:1.5,player.z);
  if(selfBody){selfBody.position.set(player.x,driving?0.62:0,player.z);selfBody.rotation.y=look.yaw+Math.PI}
  let near=null;
  if(interior){
@@ -442,8 +465,6 @@ function loop(t){
  animateLife(dt);
  npcChatter(dt);
  updateRain(dt);
- camera.rotation.set(0,0,0);camera.rotation.order='YXZ';
- camera.rotation.y=look.yaw+Math.PI;camera.rotation.x=look.pitch;
  renderer.render(scene,camera);
 }
 
@@ -501,6 +522,7 @@ window.CITY3D={
   for(const ch of scene.children)ch.visible=false;
   interiorGroup=buildInterior(id);scene.add(interiorGroup);
   interior=id;player.x=0;player.z=4.2;look.yaw=Math.PI;
+  camPos.x=player.x-Math.sin(look.yaw)*3;camPos.y=2.7;camPos.z=player.z-Math.cos(look.yaw)*3;
   scene.userData.bounds=8.5;applyDayTime();
   return true;
  },
