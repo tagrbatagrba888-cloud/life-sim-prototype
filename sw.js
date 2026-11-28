@@ -1,4 +1,4 @@
-const CACHE = 'lifesim-v5';
+const CACHE = 'lifesim-v6';
 const FILES = [
   './index.html',
   './manifest.webmanifest',
@@ -15,7 +15,8 @@ self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Pr
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   e.respondWith(
-    fetch(e.request).then(r => {
+    // no-cache: revalidate with the server so GitHub Pages' 10-min HTTP cache never serves stale code
+    fetch(e.request, { cache: 'no-cache' }).then(r => {
       const copy = r.clone();
       caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {});
       return r;
