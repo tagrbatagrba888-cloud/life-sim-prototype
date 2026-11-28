@@ -357,6 +357,7 @@ function loop(t){
  if(interior){
   const dx=player.x,dz=player.z-6.8;
   if(dx*dx+dz*dz<6.5)near={id:'__exit'};
+  else if(interior==='office'){const wx=player.x,wz=player.z+3;if(wx*wx+wz*wz<6)near={id:'__desk'}}
  }else{
  for(const p of POIS){const dx=p.x-player.x,dz=p.z-player.z;if(dx*dx+dz*dz<49){near=p;break}}
  }
@@ -402,6 +403,7 @@ window.CITY3D={
  },
  time(v){ if(v==null)return dayTime; dayTime=v; applyDayTime(); },
  inside(){return interior},
+ _dbg(){return{bubbleT:+bubbleT.toFixed(1),bubble:!!bubble,nearN:npcs.filter(p=>p.visible&&(p.position.x-player.x)**2+(p.position.z-player.z)**2<324).length}},
  enter(id){
   if(!INTERIORS[id]||interior||!scene)return false;
   savedStreet={x:player.x,z:player.z,yaw:look.yaw};
