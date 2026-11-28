@@ -489,6 +489,12 @@ function sleepNight(){
  save();hud();refreshCityHud();
 }
 function toggleFS(){const d=document;if(d.fullscreenElement){d.exitFullscreen()}else if(d.documentElement.requestFullscreen){d.documentElement.requestFullscreen().catch(()=>{})}}
+let fsTried=false;
+function goFull(){if(fsTried)return;fsTried=true;
+ try{const el=document.documentElement;if(el.requestFullscreen&&!document.fullscreenElement)el.requestFullscreen().catch(()=>{})}catch(e){}
+ try{if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{})}catch(e){}
+}
+addEventListener('pointerdown',goFull,{once:true});
 /* ---------- in-game phone ---------- */
 const MSGS=[
  {f:'ماما 👩‍🦳',t:'عامل ايه يا حبيبي؟ كل كويس ومتغطي',r:'حاضر يا ماما ❤️'},
