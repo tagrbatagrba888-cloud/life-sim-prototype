@@ -275,11 +275,12 @@ window.CITY3D_ON_NEAR=p=>{
  const key=p?p.id:'';if(key===lastPoiBtn)return;lastPoiBtn=key;nearPoi=p;
  const b=document.getElementById('poi-btn');if(!b)return;
  b.style.display=p?'block':'none';
- if(p)b.textContent=(p.id==='__exit'?'🚪 اخرج للشارع':p.id==='food'?'🍲 كشري ١٥ج (+طاقة)':'🚪 ادخل: '+p.label);
+ if(p)b.textContent=(p.id==='__exit'?'🚪 اخرج للشارع':p.id==='__desk'?'🖥️ ابدأ الوردية':p.id==='food'?'🍲 كشري ١٥ج (+طاقة)':'🚪 ادخل: '+p.label);
 };
 function enterPoi(){
  if(!nearPoi)return;
  if(nearPoi.id==='__exit'){if(window.CITY3D&&CITY3D.exit)CITY3D.exit();nearPoi=null;lastPoiBtn='X';return}
+ if(nearPoi.id==='__desk'){startMiniWork();return}
  if(nearPoi.id==='food'){
   if(S.cash<15){toast('معاكش ١٥ ج للكشري 🥲');return}
   if(S.energy>=ENMAX()){toast('طاقتك مليانة أصلاً 😄');return}
@@ -294,6 +295,32 @@ function enterPoi(){
  else if(nearPoi.id==='bank')setTab('bank');
  else if(nearPoi.id==='stock')setTab('stocks');
  else if(nearPoi.id==='home')setTab('home');
+}
+function startMiniWork(){
+ const j=JOBS.find(j=>j.id===S.job);
+ if(!j){toast('اختار شغلانة الأول من تبويب الشغل 💼');return}
+ if(S.energy<=0){toast('طاقتك خلصت.. استنى بكرة');return}
+ const ov=document.createElement('div');
+ ov.style.cssText='position:fixed;inset:0;background:#0009;z-index:40;display:flex;align-items:center;justify-content:center';
+ ov.innerHTML=`<div id="minibox" style="position:relative;width:min(360px,92vw);height:min(430px,80vh);background:linear-gradient(180deg,#2b3440,#1b232d);border-radius:18px;overflow:hidden;color:#fff;text-align:center"><div style="padding:10px;font-size:14px;font-weight:700">⏱️ <span id="minitime">20</span> ث · 📄 <span id="miniscore">0</span></div><div style="font-size:12px;opacity:.8;padding:0 12px">دوس على الملفات بسرعة! كل ملف بـ ٣ج حافز فوق المرتب</div></div>`;
+ document.body.appendChild(ov);
+ let score=0,t=20,cur=null;const box=ov.querySelector('#minibox');
+ const spawn=()=>{if(cur)cur.remove();
+  cur=document.createElement('button');cur.textContent='📄';
+  cur.style.cssText=`position:absolute;font-size:34px;border:0;background:none;left:${8+Math.random()*78}%;top:${18+Math.random()*68}%;cursor:pointer`;
+  cur.onclick=()=>{score++;ov.querySelector('#miniscore').textContent=score;spawn()};
+  box.appendChild(cur)};
+ spawn();
+ const iv=setInterval(()=>{t--;const el=ov.querySelector('#minitime');if(el)el.textContent=t;
+  if(t<=0){clearInterval(iv);ov.remove();finishMiniWork(score)}},1000);
+}
+function finishMiniWork(stamped){
+ S.energy--;S.shifts++;
+ const pay=jobPay()+3*stamped;S.cash+=pay;S.xp+=25;
+ log(`خلصت وردية المكتب: ${stamped} ملف · قبضت ${fmt(pay)}`);
+ if(S.xp>=lvlXp(S.lvl)){S.lvl++;S.xp=0;log(`مبروك! وصلت لفل ${S.lvl} ومرتبك زاد 🎉`);toast(`لفل جديد! ${S.lvl} ⭐`)}
+ else toast(`خلصت الوردية! قبضت ${fmt(pay)} 💰`);
+ save();hud();refreshCityHud();
 }
 function busFare(){const t=(window.CITY3D&&CITY3D.time)?CITY3D.time():0.4;return (t<0.25||t>0.75)?8:5}
 let lastRideBtn='X';
