@@ -57,6 +57,20 @@ canvas{width:100%;height:110px;background:#fff;border-radius:10px}
 #city-hud{position:absolute;top:10px;left:10px;background:#00000088;color:#fff;border-radius:20px;padding:5px 12px;font-size:13px;z-index:9;white-space:nowrap}
 #rot-hint{display:none;position:absolute;bottom:70px;left:50%;transform:translateX(-50%);background:#000000aa;color:#ffd97a;font-size:12px;padding:6px 12px;border-radius:12px;z-index:9;white-space:nowrap}
 @media (orientation:portrait){#rot-hint{display:block}}
+#phone{position:fixed;inset:0;background:#00000088;z-index:30;display:none;align-items:center;justify-content:center}
+#phoneFrame{width:min(340px,92vw);height:min(600px,88vh);background:#111418;border-radius:34px;padding:14px;box-shadow:0 10px 40px #000c;display:flex;flex-direction:column}
+#phoneScr{flex:1;background:linear-gradient(180deg,#1b2733,#10161d);border-radius:22px;overflow-y:auto;padding:12px;color:#e8ecef}
+#phoneScr h3{font-size:14px;margin:2px 0 10px;color:#9fb2c1;font-weight:600}
+.apps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:14px}
+.app{text-align:center;font-size:11px;color:#cfd8df;cursor:pointer}
+.app .ic{width:52px;height:52px;border-radius:14px;margin:0 auto 5px;display:flex;align-items:center;justify-content:center;font-size:24px;background:#232f3b;box-shadow:0 2px 6px #0006}
+.msg{background:#232f3b;border-radius:12px;padding:9px 11px;margin-bottom:8px;font-size:12.5px;line-height:1.6}
+.msg b{color:#7fd4c1;font-size:11.5px}
+.msg.me{background:#1d4a41;margin-inline-start:30px}
+.phbtn{display:block;width:100%;border:0;border-radius:10px;padding:11px;font-size:13px;font-weight:700;font-family:inherit;background:#2b6cb0;color:#fff;margin-top:8px;cursor:pointer}
+.phbtn.red{background:#b03030}
+#phoneHomeBar{text-align:center;padding-top:8px}
+#phoneHomeBar button{border:0;background:#ffffff22;color:#fff;border-radius:14px;padding:4px 18px;font-size:11px;font-family:inherit;cursor:pointer}
 .toast{position:fixed;top:12px;right:50%;transform:translateX(50%);background:#251f21;color:#fff;padding:10px 18px;border-radius:24px;font-size:13px;z-index:20;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}
 .news{background:#fff8ec;border:1px solid #f0dfb8;border-radius:10px;padding:9px 12px;font-size:12.5px;margin-bottom:10px;line-height:1.6}
 .city{font-size:44px;text-align:center;padding:18px 0 4px;letter-spacing:4px}
@@ -79,6 +93,7 @@ canvas{width:100%;height:110px;background:#fff;border-radius:10px}
 <nav id="nav"></nav>
 </div>
 <div class="toast" id="toast"></div>
+<div id="phone" onclick="if(event.target===this)closePhone()"><div id="phoneFrame"><div id="phoneScr"></div><div id="phoneHomeBar"><button onclick="phoneHome()">⬤</button></div></div></div>
 <script>
 'use strict';
 const fmt=n=>Math.round(n).toLocaleString('en-US')+' ج';
@@ -110,6 +125,7 @@ const NEWS=[
 const DAY_MS=90000, EXPENSES=[['أكل',15],['سكن',25],['مواصلات',5]];
 let S=load()||{cash:200,bank:0,loan:0,day:1,xp:0,lvl:1,job:null,shifts:0,energy:4,hold:{},log:[],news:null,dayStart:Date.now(),quality:'med'};
 if(!S.biz)S.biz={};
+if(!S.msgs)S.msgs=[];
 if(!S.quality)S.quality='med';
 function load(){try{return JSON.parse(localStorage.getItem('lifesim1'))}catch(e){return null}}
 function save(){localStorage.setItem('lifesim1',JSON.stringify(S))}
@@ -130,6 +146,7 @@ function newDay(){
  let binc=0;for(const id in S.biz){const b=BIZ.find(x=>x.id===id);if(b)binc+=b.inc}
  if(binc>0){S.cash+=binc;log(`مشاريعك كسبتلك ${fmt(binc)} 💼`)}
  if(Math.random()<.7){const n=NEWS[Math.floor(Math.random()*NEWS.length)];S.news=n.t;if(n.sym){const st=STOCKS.find(s=>s.sym===n.sym);st.p=Math.max(2,st.p*(1+n.d));st.hist.push(st.p)}else if(n.d){STOCKS.forEach(s=>{s.p=Math.max(2,s.p*(1+n.d));s.hist.push(s.p)})}}
+ pushMsg();
  log(`صُرفت مصاريف اليوم ${fmt(ex)}`);
  save();render();
 }
@@ -164,6 +181,7 @@ function render(){
    <div id="city-hud">💵 ${fmt(S.cash)} · 🏦 ${fmt(S.bank)} · ⚡${S.energy} · يوم ${S.day}</div>
    <div class="qbar">${[['low','منخفضة'],['med','وسط'],['high','عالية']].map(([q,l])=>`<button class="qbtn ${S.quality===q?'on':''}" onclick="setQ('${q}')">${l}</button>`).join('')}</div>
    <button id="fs-btn" onclick="toggleFS()">⛶ ملء الشاشة</button>
+   <button id="phone-btn" style="position:absolute;top:48px;left:10px;right:auto;background:#ffffffdd;border:0;border-radius:16px;padding:5px 10px;font-size:12px;font-family:inherit;z-index:9" onclick="openPhone()">📱 الموبايل</button>
    <div id="joy"><div id="joyStick"></div></div>
    <button id="poi-btn" onclick="enterPoi()"></button>
    <div id="rot-hint">📱 لفّ التليفون بالعرض لتجربة أحسن</div>
@@ -250,6 +268,53 @@ function enterPoi(){
  }
 }
 function toggleFS(){const d=document;if(d.fullscreenElement){d.exitFullscreen()}else if(d.documentElement.requestFullscreen){d.documentElement.requestFullscreen().catch(()=>{})}}
+/* ---------- in-game phone ---------- */
+const MSGS=[
+ {f:'ماما 👩‍🦳',t:'عامل ايه يا حبيبي؟ كل كويس ومتغطي',r:'حاضر يا ماما ❤️'},
+ {f:'ماما 👩‍🦳',t:'بعتلك ٥٠ ج حوالة، صرفهم في أكل',r:'تسلم إيدك يا ماما',gift:50},
+ {f:'علي 🤜',t:'فينك يا معلم؟ نتقابل على القهوة بكرة؟',r:'ماشي يا برنس 😎'},
+ {f:'علي 🤜',t:'سمعت إن البورصة نايمة.. خد بالك من فلوسك',r:'ماشي همسكها كويس'},
+ {f:'المدير 👔',t:'الشغل زاد الفترة دي. اللي يثبت نفسه هيتقدم',r:'تحت أمرك، هثبت نفسي 💪'},
+ {f:'المدير 👔',t:'شيفتك النهاردة كان كويس. كده عاوزك',r:'شكرًا 🙏'},
+ {f:'البنك 🏦',t:'تذكير: الفايدة على القرض بتتحسب يوميًا. سدد في الوقت',r:'تمام، هسدد'},
+];
+function pushMsg(){const m=MSGS[Math.floor(Math.random()*MSGS.length)];S.msgs.push({f:m.f,t:m.t,d:S.day,gift:m.gift||0,me:null})}
+function openPhone(){const p=document.getElementById('phone');p.style.display='flex';phoneHome()}
+function closePhone(){document.getElementById('phone').style.display='none'}
+function phoneHome(){
+ document.getElementById('phoneScr').innerHTML=`<h3>📱 موبايلي</h3><div class="apps">
+  ${[['msgs','💬','الرسائل'],['map','🗺️','الخريطة'],['bank','🏦','البنك'],['stocks','📈','البورصة'],['work','💼','الشغل'],['set','⚙️','الإعدادات']].map(a=>`<div class="app" onclick="openApp('${a[0]}')"><div class="ic">${a[1]}</div>${a[2]}</div>`).join('')}
+ </div><div style="text-align:center;margin-top:16px;font-size:11px;color:#667;sans-serif">${fmt(S.cash)} كاش · يوم ${S.day}</div>`;
+}
+function openApp(a){
+ const s=document.getElementById('phoneScr');
+ if(a==='msgs'){
+  const list=S.msgs.slice(-12).reverse();
+  s.innerHTML=`<h3>💬 الرسائل</h3>${list.map((m,i)=>`<div class="msg"><b>${m.f} · يوم ${m.d}</b><br>${m.t}${m.gift&&!m.done?`<br><b style="color:#7fd47f">هوّلك ${m.gift} ج 🎁</b>`:''}${m.me?`<div class="msg me" style="margin-top:6px">${m.me}</div>`:`<button class="phbtn" style="padding:6px;margin-top:6px" onclick="replyMsg(${S.msgs.length-1-i})">رد</button>`}</div>`).join('')||'<div class="msg">مفيش رسايل لسه — هتجيلك مع الأيام</div>'}`;
+ }
+ if(a==='map'){
+  s.innerHTML=`<h3>🗺️ خريطة المدينة</h3><canvas id="mapcv" width="300" height="300" style="width:100%;background:#1a1410;border-radius:12px"></canvas><div style="font-size:11px;color:#9fb2c1;margin-top:6px">انت النقطة البيضا. امشي لأي نقطة ملونة عشان تدخل المكان.</div>`;
+  const c=document.getElementById('mapcv'),x=c.getContext('2d');
+  x.strokeStyle='#3a332a';for(let i=0;i<=10;i++){x.beginPath();x.moveTo(i*30,0);x.lineTo(i*30,300);x.stroke();x.beginPath();x.moveTo(0,i*30);x.lineTo(300,i*30);x.stroke()}
+  const POI=[['المكتب',-40,-24,'#3b82f6'],['البنك',40,-14,'#22c55e'],['البورصة',-30,36,'#f59e0b'],['كشري',14,44,'#ef4444'],['البيت',36,38,'#a78bfa'],['المحلات',-14,46,'#2dd4bf']];
+  const px=v=>150+v*2.4, pz=v=>150+v*2.4;
+  POI.forEach(p=>{x.fillStyle=p[3];x.beginPath();x.arc(px(p[1]),pz(p[2]),5,0,7);x.fill();x.fillStyle='#cfd8df';x.font='10px Tahoma';x.textAlign='center';x.fillText(p[0],px(p[1]),pz(p[2])-8)});
+  const pos=(window.CITY3D&&CITY3D.pos)?CITY3D.pos():{x:0,z:8};
+  x.fillStyle='#fff';x.beginPath();x.arc(px(pos.x),pz(pos.z),5,0,7);x.fill();
+ }
+ if(a==='bank'||a==='stocks'||a==='work'){closePhone();setTab(a)}
+ if(a==='set'){
+  s.innerHTML=`<h3>⚙️ الإعدادات</h3>
+  <div class="msg"><b>جودة الجرافيك</b><br>منخفضة للموبايلات الضعيفة، عالية للقوية.</div>
+  ${[['low','منخفضة'],['med','وسط'],['high','عالية']].map(q=>`<button class="phbtn" onclick="setQ('${q[0]}');openApp('set')">${q[1]} ${S.quality===q[0]?'✓':''}</button>`).join('')}
+  <div class="msg" style="margin-top:10px"><b>اللعبة</b><br>محاكي الحياة الواقعية — نسخة تجريبية. تقدّمك بيتحفظ على جهازك.</div>
+  <button class="phbtn red" onclick="if(confirm('متأكد؟ هتمسح كل تقدمك')){localStorage.removeItem('lifesim1');location.reload()}">🗑️ ابدأ من جديد</button>
+  <button class="phbtn" style="background:#444" onclick="closePhone()">قفل الموبايل</button>`;
+ }
+}
+function replyMsg(i){const m=S.msgs[i];if(!m||m.me)return;const src=MSGS.find(x=>x.t===m.t);m.me=(src&&src.r)||'تمام 👍';
+ if(m.gift&&!m.done){S.cash+=m.gift;m.done=true;log(`ماما بعتتلك ${fmt(m.gift)} حوالة ❤️`);toast(`وصلك ${fmt(m.gift)} 🎁`)}
+ save();openApp('msgs');render()}
 function pickJob(id){const j=JOBS.find(x=>x.id===id);if(j.need>S.lvl){toast(`محتاج لفل ${j.need} عشان الشغلانة دي`);return}S.job=id;log(`اشتغلت ${j.t}`);save();render()}
 function dep(){const a=+document.getElementById('amt').value;if(!a||a<=0)return toast('اكتب مبلغ صح');if(a>S.cash)return toast('معاكش الكاش ده');S.cash-=a;S.bank+=a;log(`إيداع بنكي ${fmt(a)}`);save();render()}
 function wd(){const a=+document.getElementById('amt').value;if(!a||a<=0)return toast('اكتب مبلغ صح');if(a>S.bank)return toast('مفيش الرصيد ده في البنك');S.bank-=a;S.cash+=a;log(`سحب من البنك ${fmt(a)}`);save();render()}
