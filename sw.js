@@ -1,4 +1,4 @@
-const CACHE = 'lifesim-v6';
+const CACHE = 'lifesim-v7';
 const FILES = [
   './index.html',
   './manifest.webmanifest',
