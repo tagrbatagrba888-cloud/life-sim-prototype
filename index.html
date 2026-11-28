@@ -378,7 +378,7 @@ function openPhone(){const p=document.getElementById('phone');p.style.display='f
 function closePhone(){document.getElementById('phone').style.display='none'}
 function phoneHome(){
  document.getElementById('phoneScr').innerHTML=`<h3>📱 موبايلي</h3><div class="apps">
-  ${[['msgs','💬','الرسائل'],['map','🗺️','الخريطة'],['wallet','💵','المحفظة'],['bank','🏦','البنك'],['stocks','📈','البورصة'],['work','💼','الشغل'],['set','⚙️','الإعدادات']].map(a=>`<div class="app" onclick="openApp('${a[0]}')"><div class="ic">${a[1]}</div>${a[2]}</div>`).join('')}
+  ${[['msgs','💬','الرسائل'],['map','🗺️','الخريطة'],['wallet','💵','المحفظة'],['bank','🏦','البنك'],['stocks','📈','البورصة'],['work','💼','الشغل'],['cam','📷','الكاميرا'],['set','⚙️','الإعدادات']].map(a=>`<div class="app" onclick="openApp('${a[0]}')"><div class="ic">${a[1]}</div>${a[2]}</div>`).join('')}
  </div><div style="text-align:center;margin-top:16px;font-size:11px;color:#667;sans-serif">${fmt(S.cash)} كاش · يوم ${S.day}</div>`;
 }
 function openApp(a){
@@ -405,6 +405,15 @@ function openApp(a){
   s.innerHTML=`<h3>💵 محفظتي</h3><div style="font-size:24px;font-weight:800;margin-bottom:12px">${fmt(S.cash)}</div>${rows||'<div class="msg">الكاش صفر.. روح اشتغل! 💪</div>'}<div class="msg" style="margin-top:10px"><b>في البنك:</b> ${fmt(S.bank)} — بيكسب فايدة كل يوم${S.loan>0?`<br><b style="color:#e88">عليك قرض:</b> ${fmt(S.loan)}`:''}</div>`;
  }
  if(a==='bank'||a==='stocks'||a==='work'){closePhone();setTab(a)}
+ if(a==='cam'){
+  if(!S.photos)S.photos=[];
+  s.innerHTML=`<h3>📷 الكاميرا</h3>
+  <button class="phbtn" style="background:#e11d48;font-size:16px" onclick="takePhoto()">📸 صوّر</button>
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px">
+   ${S.photos.map((p,i)=>`<img src="${p}" style="width:100%;border-radius:8px;cursor:pointer;aspect-ratio:16/10;object-fit:cover" onclick="viewPhoto(${i})">`).join('')||'<div class="msg">لسه مفيش صور — دوس صوّر!</div>'}
+  </div>
+  <div style="font-size:11px;color:#9fb2c1;margin-top:8px;text-align:center">${S.photos.length}/12 صورة</div>`;
+ }
  if(a==='set'){
   s.innerHTML=`<h3>⚙️ الإعدادات</h3>
   <div class="msg"><b>جودة الجرافيك</b><br>منخفضة للموبايلات الضعيفة، عالية للقوية.</div>
@@ -415,6 +424,12 @@ function openApp(a){
   <button class="phbtn" style="background:#444" onclick="closePhone()">قفل الموبايل</button>`;
  }
 }
+function takePhoto(){if(!S.photos)S.photos=[];const p=window.CITY3D&&CITY3D.snap?CITY3D.snap():null;
+ if(!p){toast('الكاميرا مش جاهزة لسه');return}
+ S.photos.unshift(p);if(S.photos.length>12)S.photos.pop();
+ save();openApp('cam');toast('📸 اتصورت!')}
+function viewPhoto(i){const s=document.getElementById('phoneScr');if(!S.photos||!S.photos[i])return;
+ s.innerHTML=`<h3>📷 صورة ${i+1}</h3><img src="${S.photos[i]}" style="width:100%;border-radius:12px"><button class="phbtn" style="margin-top:10px" onclick="openApp('cam')">رجوع</button>`}
 function replyMsg(i){const m=S.msgs[i];if(!m||m.me)return;const src=MSGS.find(x=>x.t===m.t);m.me=(src&&src.r)||'تمام 👍';
  if(m.gift&&!m.done){S.cash+=m.gift;m.done=true;log(`ماما بعتتلك ${fmt(m.gift)} حوالة ❤️`);toast(`وصلك ${fmt(m.gift)} 🎁`)}
  save();openApp('msgs');render()}
