@@ -157,6 +157,7 @@ setInterval(()=>{tickStocks();if(tab==='stocks')render();},2500);
 setInterval(()=>{if(Date.now()-S.dayStart>=DAY_MS)newDay();updateHudClock();},1000);
 function newDay(){
  S.day++;S.dayStart=Date.now();S.energy=ENMAX();S.shifts=0;
+ ensureQuests();
  let ex=EXPENSES.reduce((a,e)=>a+e[1],0);
  if(S.char&&S.char.id==='mostafa')ex=Math.round(ex*.9);
  payFrom(ex,'مصاريف يومية (أكل وسكن ومواصلات)');
@@ -184,6 +185,7 @@ function work(){
  S.energy--;S.shifts++;
  const pay=jobPay();S.cash+=pay;S.xp+=25;
  log(`اشتغلت شيفت ${j.t} وقبضت ${fmt(pay)}`);
+ questDone('shift');
  if(S.xp>=lvlXp(S.lvl)){S.lvl++;S.xp=0;log(`مبروك! وصلت لفل ${S.lvl} ومرتبك زاد 🎉`);toast(`لفل جديد! ${S.lvl} ⭐`)}
  save();render();
 }
@@ -223,6 +225,7 @@ function render(){
    <div class="bar"><i style="width:${Math.min(100,S.xp/lvlXp(S.lvl)*100)}%"></i></div>
   </div>
   ${S.news?`<div class="news">📰 ${S.news}</div>`:''}
+  ${(()=>{ensureQuests();return `<div class="card"><h2>🎯 مهام النهاردة</h2>${S.quests.list.map(q=>`<div class="row"><span>${q.ic} ${q.t}</span><b>${q.done?'✅':'⬜'}</b></div>`).join('')}<div class="muted">اخلص التلاتة وخد مكافأة <b class="up">٣٠ ج</b>${S.quests.bonus?' (اتصرفت ✅)':''}</div></div>`})()}
   <div class="card"><h2>📒 آخر الأحداث</h2><div class="log">${S.log.slice(0,12).map(l=>`<div>${l}</div>`).join('')||'<div>لسه مفيش حاجة.. روح اشتغل!</div>'}</div></div>`;
  }
  if(tab==='work'){
@@ -284,7 +287,7 @@ function enterPoi(){
  if(nearPoi.id==='food'){
   if(S.cash<15){toast('معاكش ١٥ ج للكشري 🥲');return}
   if(S.energy>=ENMAX()){toast('طاقتك مليانة أصلاً 😄');return}
-  S.cash-=15;S.energy++;log('كلت كشري من العربة (+1 طاقة)');toast('كشري! ⚡ +1');save();render();return;
+  S.cash-=15;S.energy++;log('كلت كشري من العربة (+1 طاقة)');toast('كشري! ⚡ +1');questDone('koshary');save();render();return;
  }
  if(window.CITY3D&&CITY3D.enter&&CITY3D.enter(nearPoi.id)){
   toast('دخلت '+nearPoi.label+' — الباب الأخضر للخروج 🚪');
@@ -318,8 +321,23 @@ function finishMiniWork(stamped){
  S.energy--;S.shifts++;
  const pay=jobPay()+3*stamped;S.cash+=pay;S.xp+=25;
  log(`خلصت وردية المكتب: ${stamped} ملف · قبضت ${fmt(pay)}`);
+ questDone('shift');
  if(S.xp>=lvlXp(S.lvl)){S.lvl++;S.xp=0;log(`مبروك! وصلت لفل ${S.lvl} ومرتبك زاد 🎉`);toast(`لفل جديد! ${S.lvl} ⭐`)}
  else toast(`خلصت الوردية! قبضت ${fmt(pay)} 💰`);
+ save();hud();refreshCityHud();
+}
+const QUEST_DEFS=[['koshary','🍲','كل كشري من العربة'],['bus','🚌','اركب الميكروباص'],['shift','💼','اخلص وردية شغل']];
+function ensureQuests(){
+ if(!S.quests||S.quests.day!==S.day)S.quests={day:S.day,list:QUEST_DEFS.map(([id,ic,t])=>({id,ic,t,done:false})),bonus:false};
+}
+function questDone(id){
+ ensureQuests();
+ const q=S.quests.list.find(q=>q.id===id);
+ if(!q||q.done)return;
+ q.done=true;toast(`مهمة خلصت: ${q.t} ✅`);log(`مهمة اليوم خلصت: ${q.t}`);
+ if(S.quests.list.every(q=>q.done)&&!S.quests.bonus){
+  S.quests.bonus=true;S.cash+=30;log('خلصت كل مهام اليوم! مكافأة ٣٠ ج 🎁');toast('كل مهام اليوم خلصت! +٣٠ج 🎁');
+ }
  save();hud();refreshCityHud();
 }
 function busFare(){const t=(window.CITY3D&&CITY3D.time)?CITY3D.time():0.4;return (t<0.25||t>0.75)?8:5}
@@ -342,7 +360,7 @@ function rideBus(){
  const fare=busFare();
  if(S.cash<fare){toast(`معاكش ${fare} ج أجرة الميكروباص 🥲`);return}
  if(!CITY3D.bus.near()){toast('مفيش ميكروباص عدّى دلوقتي — استنى لحظة 🚌');return}
- S.cash-=fare;CITY3D.bus.ride();lastRideBtn='X';log(`ركبت الميكروباص (${fare}ج)`);toast(fare>5?'أجرة ليلية 🌙 ركبت 🚌':'ركبت 🚌 اتفرج على المدينة');save();hud();refreshCityHud();
+ S.cash-=fare;CITY3D.bus.ride();lastRideBtn='X';log(`ركبت الميكروباص (${fare}ج)`);toast(fare>5?'أجرة ليلية 🌙 ركبت 🚌':'ركبت 🚌 اتفرج على المدينة');questDone('bus');save();hud();refreshCityHud();
 }
 function toggleFS(){const d=document;if(d.fullscreenElement){d.exitFullscreen()}else if(d.documentElement.requestFullscreen){d.documentElement.requestFullscreen().catch(()=>{})}}
 /* ---------- in-game phone ---------- */
