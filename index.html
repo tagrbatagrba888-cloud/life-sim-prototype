@@ -289,10 +289,10 @@ function setQ(q){S.quality=q;save();if(window.CITY3D)CITY3D.setQuality(q);render
 let nearPoi=null,lastPoiBtn='';
 window.CITY3D_ON_NEAR=p=>{
  if(window.CITY3D&&CITY3D.bus&&(CITY3D.bus.riding()||(CITY3D.drive&&CITY3D.drive.active())))p=null;
- const key=p?p.id+(p.id==='home2'?(S.home2?1:0):''):'';if(key===lastPoiBtn)return;lastPoiBtn=key;nearPoi=p;
+ const key=p?p.id+(p.id==='home2'?(S.home2?1:0):p.id==='car'?(S.car?1:0):''):'';if(key===lastPoiBtn)return;lastPoiBtn=key;nearPoi=p;
  const b=document.getElementById('poi-btn');if(!b)return;
  b.style.display=p?'block':'none';
- if(p)b.textContent=(p.id==='__exit'?'🚪 اخرج للشارع':p.id==='__desk'?'🖥️ ابدأ الوردية':p.id==='__bed'?'🛏️ نام وابدأ يوم جديد':p.id==='food'?`🍲 كشري ${kosharyPrice()}ج (+طاقة)`:p.id==='home2'&&!S.home2?'🏡 اشتري شقة الراحة (٨٠٠ ج)':'🚪 ادخل: '+p.label);
+ if(p)b.textContent=(p.id==='__exit'?'🚪 اخرج للشارع':p.id==='__desk'?'🖥️ ابدأ الوردية':p.id==='__bed'?'🛏️ نام وابدأ يوم جديد':p.id==='food'?`🍲 كشري ${kosharyPrice()}ج (+طاقة)`:p.id==='home2'&&!S.home2?'🏡 اشتري شقة الراحة (٨٠٠ ج)':p.id==='car'&&!S.car?'🚗 اشتري عربية مستعملة (١٥٠٠ ج)':p.id==='car'?'🚗 معرض العربيات':'🚪 ادخل: '+p.label);
 };
 let inside=false;
 function enterPoi(){
@@ -300,6 +300,8 @@ function enterPoi(){
  if(nearPoi.id==='__exit'){if(window.CITY3D&&CITY3D.exit)CITY3D.exit();inside=false;window.__curInt=null;nearPoi=null;lastPoiBtn='X';return}
  if(nearPoi.id==='__desk'){startMiniWork();return}
  if(nearPoi.id==='__bed'){sleepNight();return}
+ if(nearPoi.id==='car'&&!S.car){buyCar();return}
+ if(nearPoi.id==='car'&&S.car){toast('عربيتك ركنة جنب المعرض 🚗 — دوس زرار السواقة وانت واقف جنبها');return}
  if(nearPoi.id==='home2'&&!S.home2){buyHome2();return}
  if(nearPoi.id==='food'){
   const kp=kosharyPrice();
@@ -374,22 +376,29 @@ function driveFare(){const t=(window.CITY3D&&CITY3D.time)?CITY3D.time():0.4;retu
 let lastDriveBtn='X';
 setInterval(()=>{
  const b=document.getElementById('drive-btn');if(!b||!window.CITY3D||!CITY3D.drive)return;
- const on=CITY3D.drive.active(),show=on||(!CITY3D.bus.riding()&&!!CITY3D.drive.near());
+ const on=CITY3D.drive.active(),ownOn=on&&CITY3D.drive.own&&CITY3D.drive.own();
+ const nearAny=CITY3D.drive.near(),nearOwn=!!(nearAny&&CITY3D.drive.nearOwn&&CITY3D.drive.nearOwn());
+ const show=on||(!CITY3D.bus.riding()&&!!nearAny);
  if(!show){if(lastDriveBtn!==''){lastDriveBtn='';b.style.display='none'}return}
  b.style.display='block';
- if(on){b.textContent=`🛑 انزل من السواقة · كسبت ${CITY3D.drive.earned()}ج`;lastDriveBtn='off';return}
- if(lastDriveBtn==='on')return;lastDriveBtn='on';
- b.textContent=`🚐 سوق الميكروباص (${driveFare()}ج لكل راكب)`;
+ if(on){b.textContent=ownOn?'🛑 انزل من عربيتك':`🛑 انزل من السواقة · كسبت ${CITY3D.drive.earned()}ج`;lastDriveBtn='off';return}
+ const onKey='on:'+(nearOwn?'own':'micro');if(lastDriveBtn===onKey)return;lastDriveBtn=onKey;
+ b.textContent=nearOwn?'🚗 اركب عربيتك':`🚐 سوق الميكروباص (${driveFare()}ج لكل راكب)`;
 },500);
 function driveBus(){
  if(!window.CITY3D||!CITY3D.drive)return;
  if(CITY3D.drive.active()){
+  const wasOwn=CITY3D.drive.own&&CITY3D.drive.own();
   const m=CITY3D.drive.collect();CITY3D.drive.exit();
   if(m>0){S.cash+=m;log(`أجرة ركاب من السواقة +${fmt(m)}`)}
-  lastDriveBtn='X';toast(m>0?`نزلت من السواقة — كسبت ${fmt(m)} 🚐`:'نزلت من الميكروباص 🚶');save();hud();refreshCityHud();return}
+  lastDriveBtn='X';toast(wasOwn?'ركنت عربيتك 🚗':(m>0?`نزلت من السواقة — كسبت ${fmt(m)} 🚐`:'نزلت من الميكروباص 🚶'));save();hud();refreshCityHud();return}
  if(CITY3D.bus.riding()){toast('انزل الأول من الميكروباص 🚶');return}
- if(!CITY3D.drive.near()){toast('مفيش ميكروباص واقف جنبك دلوقتي 🚐');return}
- CITY3D.drive.enter();lastDriveBtn='X';toast('🚐 إنت السواق دلوقتي! الركاب بيدفعولك وانت ماشي');log('سوقت الميكروباص 🚐');hud()}
+ if(!CITY3D.drive.near()){toast('مفيش عربية أو ميكروباص جنبك دلوقتي 🚶');return}
+ const isOwn=CITY3D.drive.nearOwn&&CITY3D.drive.nearOwn();
+ CITY3D.drive.enter();lastDriveBtn='X';
+ if(isOwn){toast('🚗 راكب عربيتك! أسرع بكتير من المشي');log('سوقت عربيتي 🚗')}
+ else{toast('🚐 إنت السواق دلوقتي! الركاب بيدفعولك وانت ماشي');log('سوقت الميكروباص 🚐')}
+ hud()}
 setInterval(()=>{ if(window.CITY3D&&CITY3D.drive&&CITY3D.drive.active()){const m=CITY3D.drive.collect(); if(m>0){S.cash+=m;toast(`🚐 راكب دفع ${fmt(m)}!`);log(`أجرة راكب +${fmt(m)}`);save();hud();refreshCityHud()}} },1000);
 const EVENTS=[
  {e:'🧑‍🤝‍🧑',t:'صاحبك علي واقف محتاج ٣٠ ج يقضي مصلحة',a:[['أديله ٣٠ ج 🤝',()=>{if(S.cash<30)return 'معاكش ٣٠ ج كاش! 🥲';S.cash-=30;S.karma+=2;S.rel.ali=Math.min(10,S.rel.ali+2);log('ساعدت علي بـ ٣٠ ج');return 'علي مش هينساها لك ❤️ (+سمعة +علاقة)'}],['مش دلوقتي 🙅',()=>{S.karma-=1;S.rel.ali=Math.max(-5,S.rel.ali-1);log('رفضت تساعد علي');return 'علي زعلان شوية..'}]]},
@@ -447,6 +456,14 @@ function buyHome2(){
  log('اشتريت شقة الراحة! 🏡🎉');toast('مبروك! بقى عندك شقة الراحة 🏡');
  save();hud();refreshCityHud();lastPoiBtn='X';
 }
+function buyCar(){
+ if(S.car)return;
+ if(S.cash<1500){toast('محتاج ١٥٠٠ ج كاش للعربية 🚗 — اشتغل ووفّر!');return}
+ S.cash-=1500;S.car=true;S.carX=60;S.carZ=-34;
+ log('اشتريت عربية مستعملة! 🚗🎉');toast('مبروك! بقى عندك عربية 🚗 — ركنة جنب المعرض');
+ if(window.CITY3D&&CITY3D.drive&&CITY3D.drive.spawnOwnCar)CITY3D.drive.spawnOwnCar();
+ save();hud();refreshCityHud();lastPoiBtn='X';
+}
 function sleepNight(){
  newDay();
  if(window.__curInt==='home2'){S.energy=Math.min(ENMAX()+1,S.energy+1);log('نمت في شقة الراحة: +١ طاقة إضافية ☀️')}
@@ -494,7 +511,7 @@ function openApp(a){
   const cols={200:'#3e7c4f',100:'#8b6f47',50:'#7a4a6b',20:'#4a5a8c',10:'#8c4a4a',5:'#5a6b4a',1:'#666a70'};
   let left=Math.round(S.cash),rows='';
   den.forEach(d=>{const n=Math.floor(left/d);left-=n*d;if(n>0)rows+=`<div style="display:flex;align-items:center;gap:10px;margin-bottom:7px"><div style="width:56px;height:28px;border-radius:5px;background:${cols[d]};display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;color:#fff;box-shadow:0 1px 3px #0009;border:1px solid #ffffff33">${d} ج</div><span style="font-size:12.5px;color:#cfd8df">× ${n}</span><span style="margin-inline-start:auto;font-size:12.5px;color:#9fb2c1">${fmt(d*n)}</span></div>`});
-  s.innerHTML=`<h3>💵 محفظتي</h3><div style="font-size:24px;font-weight:800;margin-bottom:12px">${fmt(S.cash)}</div>${rows||'<div class="msg">الكاش صفر.. روح اشتغل! 💪</div>'}<div class="msg" style="margin-top:10px"><b>في البنك:</b> ${fmt(S.bank)} — بيكسب فايدة كل يوم<br><b>⭐ سمعتك:</b> ${S.karma||0} · ${karmaTier()}${S.home2?`<br><b>🏡 شقتك:</b> شقة الراحة — ملكك ✅`:''}${S.loan>0?`<br><b style="color:#e88">عليك قرض:</b> ${fmt(S.loan)}`:''}</div>`;
+  s.innerHTML=`<h3>💵 محفظتي</h3><div style="font-size:24px;font-weight:800;margin-bottom:12px">${fmt(S.cash)}</div>${rows||'<div class="msg">الكاش صفر.. روح اشتغل! 💪</div>'}<div class="msg" style="margin-top:10px"><b>في البنك:</b> ${fmt(S.bank)} — بيكسب فايدة كل يوم<br><b>⭐ سمعتك:</b> ${S.karma||0} · ${karmaTier()}${S.home2?`<br><b>🏡 شقتك:</b> شقة الراحة — ملكك ✅`:''}${S.car?`<br><b>🚗 عربيتك:</b> عربية مستعملة — بتسوقها بنفسك ✅`:''}${S.loan>0?`<br><b style="color:#e88">عليك قرض:</b> ${fmt(S.loan)}`:''}</div>`;
  }
  if(a==='bank'||a==='stocks'||a==='work'){closePhone();setTab(a)}
  if(a==='cam'){
