@@ -446,7 +446,14 @@ function loop(t){
  // engine sound state
  if(!!driving!==wasDrv){wasDrv=!!driving;if(typeof SND!=='undefined')SND.engine(wasDrv)}
  if(driving&&typeof SND!=='undefined')SND.engine(true,Math.abs(dSpeed));
- // third-person follow camera: smooth, pulls in when a building blocks it
+ // camera: first-person (default indoors / when toggled) or smooth third-person follow
+ const fp=!driving&&((typeof S!=='undefined'&&S.camMode==='fp')||((typeof S==='undefined'||S.camMode!=='tp')&&!!interior));
+ if(fp){
+  camera.position.set(player.x,1.62,player.z);
+  camera.rotation.order='YXZ';camera.rotation.set(look.pitch,look.yaw+Math.PI,0);
+  camPos.x=player.x;camPos.y=1.62;camPos.z=player.z;
+  if(selfBody){selfBody.visible=false;selfBody.position.set(player.x,0,player.z);selfBody.rotation.y=look.yaw+Math.PI}
+ }else{
  const tpD=driving?10:(interior?3.0:5.2), tpH=driving?4.6:2.7;
  let tpx=player.x-Math.sin(look.yaw)*tpD, tpz=player.z-Math.cos(look.yaw)*tpD;
  let tpy=tpH+Math.sin(Math.max(-.6,Math.min(1.2,look.pitch)))*tpD*.7;
@@ -459,7 +466,8 @@ function loop(t){
  camPos.x+=(tpx-camPos.x)*ck;camPos.y+=(tpy-camPos.y)*ck;camPos.z+=(tpz-camPos.z)*ck;
  camera.position.copy(camPos);
  camera.lookAt(player.x,driving?1.2:1.5,player.z);
- if(selfBody){selfBody.position.set(player.x,driving?0.62:0,player.z);selfBody.rotation.y=look.yaw+Math.PI}
+ if(selfBody){selfBody.visible=true;selfBody.position.set(player.x,driving?0.62:0,player.z);selfBody.rotation.y=look.yaw+Math.PI}
+ }
  let near=null;
  if(interior){
   const dx=player.x,dz=player.z-6.8;
