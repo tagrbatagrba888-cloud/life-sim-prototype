@@ -369,19 +369,24 @@ function makeRenderer(){
 let inputBound=false;
 function bindInput(cv){
  if(inputBound)return;inputBound=true;
- cv.addEventListener('pointerdown',e=>{if(e.target===cv&&look.dragId==null){look.dragId=e.pointerId;look.lx=e.clientX;look.ly=e.clientY}});
- addEventListener('pointermove',e=>{if(e.pointerId!==look.dragId)return;
+ // delegated handlers: survive render() rebuilding #joy and quality switches rebuilding the canvas
+ addEventListener('pointerdown',e=>{
+  const joyEl=document.getElementById('joy');
+  if(joyEl&&(e.target===joyEl||e.target.parentNode===joyEl)){
+   if(joy.id==null){joy.id=e.pointerId;joy.on=true;joyMove(e,joyEl,document.getElementById('joyStick'));e.preventDefault()}
+   return}
+  const cvs=renderer&&renderer.domElement;
+  if(cvs&&e.target===cvs&&look.dragId==null){look.dragId=e.pointerId;look.lx=e.clientX;look.ly=e.clientY}
+ },{passive:false});
+ addEventListener('pointermove',e=>{
+  if(joy.on&&e.pointerId===joy.id){const joyEl=document.getElementById('joy');if(joyEl)joyMove(e,joyEl,document.getElementById('joyStick'));return}
+  if(e.pointerId!==look.dragId)return;
   look.yaw-=(e.clientX-look.lx)*.005;look.pitch=Math.max(-1.2,Math.min(1.2,look.pitch-(e.clientY-look.ly)*.004));lastDragT=performance.now();
   look.lx=e.clientX;look.ly=e.clientY});
- addEventListener('pointerup',e=>{if(e.pointerId===look.dragId)look.dragId=null});
- addEventListener('pointercancel',e=>{if(e.pointerId===look.dragId)look.dragId=null});
- const joyEl=document.getElementById('joy'),stick=document.getElementById('joyStick');
- if(joyEl){
-  joyEl.addEventListener('pointerdown',e=>{if(joy.id!=null)return;joy.id=e.pointerId;joy.on=true;joyMove(e,joyEl,stick);e.preventDefault()});
-  addEventListener('pointermove',e=>{if(joy.on&&e.pointerId===joy.id)joyMove(e,joyEl,stick)});
-  const jend=e=>{if(e.pointerId===joy.id){joy.on=false;joy.id=null;joy.x=0;joy.y=0;if(stick)stick.style.transform='translate(0px,0px)'}};
-  addEventListener('pointerup',jend);addEventListener('pointercancel',jend);
- }
+ const up=e=>{
+  if(e.pointerId===joy.id){joy.on=false;joy.id=null;joy.x=0;joy.y=0;const st=document.getElementById('joyStick');if(st)st.style.transform='translate(0px,0px)'}
+  if(e.pointerId===look.dragId)look.dragId=null};
+ addEventListener('pointerup',up);addEventListener('pointercancel',up);
  addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);
  addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 }
