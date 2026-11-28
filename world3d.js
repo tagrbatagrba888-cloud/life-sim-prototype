@@ -81,6 +81,33 @@ function makeLamp(){
  return g;
 }
 
+// ---- points of interest: real places you walk into ----
+const POIS=[
+ {id:'office',label:'🏢 المكتب',x:-40,z:-24,color:0x3b82f6},
+ {id:'bank',label:'🏦 البنك',x:40,z:-14,color:0x16a34a},
+ {id:'stock',label:'📈 البورصة',x:-30,z:36,color:0xf59e0b},
+ {id:'food',label:'🍲 عربة الكشري',x:14,z:44,color:0xef4444},
+ {id:'home',label:'🏠 البيت',x:36,z:38,color:0x8b5cf6},
+];
+function makeLabel(txt){
+ const cv=document.createElement('canvas');cv.width=256;cv.height=64;const g=cv.getContext('2d');
+ g.fillStyle='rgba(8,12,18,.82)';g.fillRect(0,0,256,64);
+ g.fillStyle='#fff';g.font='bold 30px Tahoma,Arial';g.textAlign='center';g.textBaseline='middle';g.fillText(txt,128,34);
+ const tx=new THREE.CanvasTexture(cv);if(THREE.SRGBColorSpace)tx.colorSpace=THREE.SRGBColorSpace;
+ const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tx,transparent:true,depthWrite:false}));
+ sp.scale.set(9,2.25,1);return sp;
+}
+function buildPois(){
+ for(const p of POIS){
+  const g=new THREE.Group();
+  const base=new THREE.Mesh(new THREE.BoxGeometry(3.4,2.2,3.4),new THREE.MeshStandardMaterial({color:0xf4efe8,roughness:.8}));
+  base.position.y=1.1;base.castShadow=true;g.add(base);
+  const beam=new THREE.Mesh(new THREE.CylinderGeometry(.55,.55,7,12),new THREE.MeshStandardMaterial({color:p.color,emissive:p.color,emissiveIntensity:.7,transparent:true,opacity:.5}));
+  beam.position.y=5.6;g.add(beam);
+  const lbl=makeLabel(p.label);lbl.position.y=10.2;g.add(lbl);
+  g.position.set(p.x,0,p.z);scene.add(g);
+ }
+}
 function setupScene(){
  const q=Q[quality];
  scene=new THREE.Scene();
@@ -94,6 +121,7 @@ function setupScene(){
  scene.add(sun);
  const city=buildCity();scene.add(city);
  scene.userData.bounds=city.userData.bounds;
+ buildPois();
 }
 
 function makeRenderer(){
@@ -155,6 +183,9 @@ function loop(t){
  player.x=Math.max(-b,Math.min(b,player.x+mx*sp));
  player.z=Math.max(-b,Math.min(b,player.z+mz*sp));
  camera.position.set(player.x,1.7,player.z);
+ let near=null;
+ for(const p of POIS){const dx=p.x-player.x,dz=p.z-player.z;if(dx*dx+dz*dz<49){near=p;break}}
+ if(window.CITY3D_ON_NEAR)window.CITY3D_ON_NEAR(near);
  camera.rotation.set(0,0,0);camera.rotation.order='YXZ';
  camera.rotation.y=look.yaw+Math.PI;camera.rotation.x=look.pitch;
  renderer.render(scene,camera);
