@@ -198,7 +198,7 @@ function render(){
  const m=document.getElementById('main');
  if(tab==='city'){
   m.innerHTML=`<div id="city3d">
-   <div id="city-hud">💵 ${fmt(S.cash)} · 🏦 ${fmt(S.bank)} · ⚡${S.energy} · يوم ${S.day}</div>
+   <div id="city-hud">💵 ${fmt(S.cash)} · 🏦 ${fmt(S.bank)} · ⚡${S.energy} · يوم ${S.day} · 🌐 <span id="onlineN">1</span></div>
    <div class="qbar">${[['low','منخفضة'],['med','وسط'],['high','عالية']].map(([q,l])=>`<button class="qbtn ${S.quality===q?'on':''}" onclick="setQ('${q}')">${l}</button>`).join('')}</div>
    <button id="fs-btn" onclick="toggleFS()">⛶ ملء الشاشة</button>
    <button id="phone-btn" style="position:absolute;top:48px;left:10px;right:auto;background:#ffffffdd;border:0;border-radius:16px;padding:5px 10px;font-size:12px;font-family:inherit;z-index:9" onclick="openPhone()">📱 الموبايل</button>
@@ -357,10 +357,40 @@ function showCharSelect(){selC=null;document.getElementById('charModal').style.d
  document.getElementById('charList').innerHTML=CHARS.map(c=>`<div class="ccard" id="cc-${c.id}" onclick="selChar('${c.id}')"><div class="ce">${c.e}</div><b>${c.n}</b><div class="muted" style="font-size:11px">${c.t}</div><div class="cb">${c.b}</div></div>`).join('')}
 function selChar(id){selC=id;CHARS.forEach(c=>{const el=document.getElementById('cc-'+c.id);if(el)el.classList.toggle('sel',c.id===id)})}
 function startChar(){if(!selC)return toast('اختار شخصية الأول 👆');const nm=(document.getElementById('charName').value||'').trim();const c=CHARS.find(x=>x.id===selC);S.char={id:c.id,name:nm||c.n};log(`اخترت تكون ${S.char.name} — ${c.t} (${c.b})`);toast(`أهلًا بيك في المدينة يا ${S.char.name} 🎉`);save();document.getElementById('charModal').style.display='none';render()}
+/* ---------- shared world (free P2P via PeerJS public cloud) ---------- */
+let peer=null, conns={};
+function updOnline(){const el=document.getElementById('onlineN');if(el)el.textContent=Object.keys(conns).length+1}
+function setupConn(c){
+ if(conns[c.peer])return; conns[c.peer]=c; updOnline();
+ c.on('data',d=>{ if(d&&d.t==='p'&&window.CITY3D&&CITY3D.peers)CITY3D.peers.set(c.peer,d) });
+ c.on('close',()=>{ delete conns[c.peer]; if(window.CITY3D&&CITY3D.peers)CITY3D.peers.remove(c.peer); updOnline() });
+ c.on('open',()=>mpSend());
+}
+function mpSend(){
+ if(!window.CITY3D||!CITY3D.pos)return;
+ const p=CITY3D.pos();
+ const msg={t:'p',x:+p.x.toFixed(1),z:+p.z.toFixed(1),yaw:+((p.yaw||0).toFixed(2)),name:(S.char&&S.char.name)||'لاعب'};
+ for(const id in conns){try{if(conns[id].open)conns[id].send(msg)}catch(e){}}
+}
+function trySlot(n){
+ if(n>=12)return;
+ try{
+  peer=new Peer('lifesim-city-'+n);
+  peer.on('open',()=>{ peer.on('connection',setupConn);
+   for(let i=0;i<12;i++){ if(i===n)continue;
+    try{const c=peer.connect('lifesim-city-'+i); c.on('open',()=>setupConn(c));}catch(e){}
+   }});
+  peer.on('error',e=>{ if(e.type==='unavailable-id'){try{peer.destroy()}catch(_){};trySlot(n+1)} });
+ }catch(e){}
+}
+function mpStart(){ if(typeof Peer==='undefined'||peer)return; trySlot(0) }
+setInterval(mpSend,250);
 render();
 if(!S.char)showCharSelect();
+mpStart();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script type="module" src="world3d.js"></script>
 </body>
 </html>
