@@ -53,6 +53,7 @@ canvas{width:100%;height:110px;background:#fff;border-radius:10px}
 #startGate p{margin:0;font-size:14px;color:#ffe9b0}
 #startGate .bigbtn{border:0;border-radius:30px;padding:16px 42px;font-size:20px;font-weight:800;font-family:inherit;background:#2dd4bf;color:#053b33;box-shadow:0 6px 20px #0008}
 #startGate .instbtn{border:1px solid #ffffff88;border-radius:20px;padding:8px 18px;font-size:13px;font-family:inherit;background:transparent;color:#fff;display:none}
+#startGate .bver{position:absolute;bottom:10px;left:12px;font-size:11px;color:#ffffff88}
 #rotGate{position:fixed;inset:0;z-index:99;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#0e3a34f2;color:#fff;font-size:20px;font-weight:700;text-align:center;font-family:inherit}
 @media (orientation:portrait) and (pointer:coarse){#rotGate.armed{display:flex}}
 .qbtn{border:1px solid #cfc8c4;background:#fff;border-radius:14px;padding:4px 10px;font-size:12px;font-family:inherit;color:var(--ink2)}
@@ -112,7 +113,7 @@ canvas{width:100%;height:110px;background:#fff;border-radius:10px}
 </div>
 <div class="toast" id="toast"></div>
 <div id="phone" onclick="if(event.target===this)closePhone()"><div id="phoneFrame"><div id="phoneScr"></div><div id="phoneHomeBar"><button onclick="phoneHome()">⬤</button></div></div></div>
-<div id="startGate"><h1>🌆 محاكي الحياة الواقعية</h1><p>عيش حياة كاملة في المدينة: شغل، فلوس، عربيات، صحاب</p><button class="bigbtn" onclick="beginGame()">▶ ابدأ اللعبة</button><button class="instbtn" id="instBtn" onclick="installGame()">📲 ثبّت اللعبة على موبايلك</button></div>
+<div id="startGate"><h1>🌆 محاكي الحياة الواقعية</h1><p>عيش حياة كاملة في المدينة: شغل، فلوس، عربيات، صحاب</p><button class="bigbtn" onclick="beginGame()">▶ ابدأ اللعبة</button><button class="instbtn" id="instBtn" onclick="installGame()">📲 ثبّت اللعبة على موبايلك</button><div class="bver">بيلد ٢٨ نوفمبر #٢</div></div>
 <div id="rotGate">📱<br>لِف موبايلك بالعرض عشان تلعب</div>
 <div id="charModal"><div class="mbox"><h2 style="font-size:16px;margin-bottom:4px">مين انت في المدينة؟ 🌆</h2><div class="muted" style="margin-bottom:10px">اختار شخصيتك — كل واحدة ليها ميزة حقيقية في اللعب</div><div id="charList"></div><input id="charName" placeholder="اسمك (اختياري — هنناديك بيه)"><button class="btn" onclick="startChar()">🚀 ابدأ حياتك</button></div></div>
 <div id="evtModal"><div class="mbox" id="evtBox"></div></div>
@@ -222,7 +223,7 @@ function render(){
  const m=document.getElementById('main');
  if(tab==='city'){
   m.innerHTML=`<div id="city3d">
-   <div id="city-hud">💵 ${fmt(S.cash)} · 🏦 ${fmt(S.bank)} · ⚡${S.energy} · يوم ${S.day} · 🌐 <span id="onlineN">1</span></div>
+   <div id="city-hud">🏷️٢ <span style="opacity:.6">·</span> 💵 ${fmt(S.cash)} · 🏦 ${fmt(S.bank)} · ⚡${S.energy} · يوم ${S.day} · 🌐 <span id="onlineN">1</span></div>
    <div class="qbar">${[['low','منخفضة'],['med','وسط'],['high','عالية']].map(([q,l])=>`<button class="qbtn ${S.quality===q?'on':''}" onclick="setQ('${q}')">${l}</button>`).join('')}</div>
    <button id="fs-btn" onclick="toggleFS()">⛶ ملء الشاشة</button>
    <button id="phone-btn" style="position:absolute;top:48px;left:10px;right:auto;background:#ffffffdd;border:0;border-radius:16px;padding:5px 10px;font-size:12px;font-family:inherit;z-index:9" onclick="openPhone()">📱 الموبايل</button>
@@ -500,12 +501,18 @@ function sleepNight(){
  save();hud();refreshCityHud();
 }
 function toggleFS(){const d=document;if(d.fullscreenElement){d.exitFullscreen()}else if(d.documentElement.requestFullscreen){d.documentElement.requestFullscreen().catch(()=>{})}}
-async function beginGame(){
- try{const el=document.documentElement;if(el.requestFullscreen&&!document.fullscreenElement)await el.requestFullscreen()}catch(e){}
- try{if(screen.orientation&&screen.orientation.lock)await screen.orientation.lock('landscape')}catch(e){}
+function beginGame(){
+ // fire-and-forget: some Android Chrome builds never resolve the fullscreen promise,
+ // and awaiting it would freeze the start gate on screen
+ try{const el=document.documentElement;if(el.requestFullscreen&&!document.fullscreenElement)el.requestFullscreen().catch(()=>{})}catch(e){}
+ try{if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{})}catch(e){}
  document.getElementById('startGate').style.display='none';
  document.getElementById('rotGate').classList.add('armed');
 }
+// retry the landscape lock once fullscreen actually engages
+document.addEventListener('fullscreenchange',()=>{if(document.fullscreenElement){try{if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{})}catch(e){}}});
+// always check for a newer service worker so updates reach the phone fast
+if(navigator.serviceWorker)navigator.serviceWorker.getRegistration().then(r=>{if(r)r.update()}).catch(()=>{});
 let deferredInst=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInst=e;const b=document.getElementById('instBtn');if(b)b.style.display='inline-block'});
 function installGame(){if(deferredInst){deferredInst.prompt();deferredInst=null}else toast('من كروم: قائمة ⋮ ثم \"إضافة إلى الشاشة الرئيسية\" 📲')}
