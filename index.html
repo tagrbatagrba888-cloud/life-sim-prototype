@@ -45,7 +45,16 @@ nav button.on{color:var(--teal);font-weight:700}
 .job .p{color:var(--teal);font-weight:700;font-size:12.5px;margin-top:2px}
 input{width:100%;border:1.5px solid #ddd6d3;border-radius:10px;padding:11px;font-size:15px;font-family:inherit;margin-top:6px}
 canvas{width:100%;height:110px;background:#fff;border-radius:10px}
-.qbar{position:absolute;top:10px;right:10px;background:#ffffffdd;border-radius:20px;padding:5px 10px;font-size:12px;display:flex;gap:6px;align-items:center;z-index:5}
+.qbar{position:absolute;top:10px;right:10px;background:#ffffffdd;border-radius:20px;padding:4px 8px;font-size:11px;display:flex;gap:5px;align-items:center;z-index:5}
+#city-hud{max-width:calc(100vw - 210px);overflow:hidden;text-overflow:ellipsis}
+@media (max-height:500px){.qbar{top:6px;right:6px;font-size:10px;padding:3px 6px}.qbtn{padding:2px 7px;font-size:10px}#city-hud{font-size:11px;top:6px;left:6px;max-width:calc(100vw - 190px)}#fs-btn{top:36px!important;font-size:10px;padding:3px 8px}#phone-btn{top:36px!important;font-size:10px;padding:3px 8px}}
+#startGate{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:linear-gradient(160deg,#0e3a34,#123f5c 60%,#7c5a1e);color:#fff;text-align:center;font-family:inherit;padding:20px}
+#startGate h1{font-size:26px;margin:0}
+#startGate p{margin:0;font-size:14px;color:#ffe9b0}
+#startGate .bigbtn{border:0;border-radius:30px;padding:16px 42px;font-size:20px;font-weight:800;font-family:inherit;background:#2dd4bf;color:#053b33;box-shadow:0 6px 20px #0008}
+#startGate .instbtn{border:1px solid #ffffff88;border-radius:20px;padding:8px 18px;font-size:13px;font-family:inherit;background:transparent;color:#fff;display:none}
+#rotGate{position:fixed;inset:0;z-index:99;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#0e3a34f2;color:#fff;font-size:20px;font-weight:700;text-align:center;font-family:inherit}
+@media (orientation:portrait) and (pointer:coarse){#rotGate.armed{display:flex}}
 .qbtn{border:1px solid #cfc8c4;background:#fff;border-radius:14px;padding:4px 10px;font-size:12px;font-family:inherit;color:var(--ink2)}
 .qbtn.on{background:var(--teal);color:#fff;border-color:var(--teal)}
 #joy{position:absolute;bottom:18px;right:18px;width:96px;height:96px;border-radius:50%;background:#ffffff55;border:2px solid #ffffffaa;z-index:5;touch-action:none}
@@ -103,6 +112,8 @@ canvas{width:100%;height:110px;background:#fff;border-radius:10px}
 </div>
 <div class="toast" id="toast"></div>
 <div id="phone" onclick="if(event.target===this)closePhone()"><div id="phoneFrame"><div id="phoneScr"></div><div id="phoneHomeBar"><button onclick="phoneHome()">⬤</button></div></div></div>
+<div id="startGate"><h1>🌆 محاكي الحياة الواقعية</h1><p>عيش حياة كاملة في المدينة: شغل، فلوس، عربيات، صحاب</p><button class="bigbtn" onclick="beginGame()">▶ ابدأ اللعبة</button><button class="instbtn" id="instBtn" onclick="installGame()">📲 ثبّت اللعبة على موبايلك</button></div>
+<div id="rotGate">📱<br>لِف موبايلك بالعرض عشان تلعب</div>
 <div id="charModal"><div class="mbox"><h2 style="font-size:16px;margin-bottom:4px">مين انت في المدينة؟ 🌆</h2><div class="muted" style="margin-bottom:10px">اختار شخصيتك — كل واحدة ليها ميزة حقيقية في اللعب</div><div id="charList"></div><input id="charName" placeholder="اسمك (اختياري — هنناديك بيه)"><button class="btn" onclick="startChar()">🚀 ابدأ حياتك</button></div></div>
 <div id="evtModal"><div class="mbox" id="evtBox"></div></div>
 <script>
@@ -489,12 +500,15 @@ function sleepNight(){
  save();hud();refreshCityHud();
 }
 function toggleFS(){const d=document;if(d.fullscreenElement){d.exitFullscreen()}else if(d.documentElement.requestFullscreen){d.documentElement.requestFullscreen().catch(()=>{})}}
-let fsTried=false;
-function goFull(){if(fsTried)return;fsTried=true;
- try{const el=document.documentElement;if(el.requestFullscreen&&!document.fullscreenElement)el.requestFullscreen().catch(()=>{})}catch(e){}
- try{if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{})}catch(e){}
+async function beginGame(){
+ try{const el=document.documentElement;if(el.requestFullscreen&&!document.fullscreenElement)await el.requestFullscreen()}catch(e){}
+ try{if(screen.orientation&&screen.orientation.lock)await screen.orientation.lock('landscape')}catch(e){}
+ document.getElementById('startGate').style.display='none';
+ document.getElementById('rotGate').classList.add('armed');
 }
-addEventListener('pointerdown',goFull,{once:true});
+let deferredInst=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInst=e;const b=document.getElementById('instBtn');if(b)b.style.display='inline-block'});
+function installGame(){if(deferredInst){deferredInst.prompt();deferredInst=null}else toast('من كروم: قائمة ⋮ ثم \"إضافة إلى الشاشة الرئيسية\" 📲')}
 /* ---------- in-game phone ---------- */
 const MSGS=[
  {f:'ماما 👩‍🦳',t:'عامل ايه يا حبيبي؟ كل كويس ومتغطي',r:'حاضر يا ماما ❤️'},
@@ -635,6 +649,6 @@ let _mpt=0;const _mpi=setInterval(()=>{ if(typeof Peer!=='undefined'){mpStart();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script type="module" src="world3d.js?v=2"></script>
+<script type="module" src="world3d.js?v=3"></script>
 </body>
 </html>
