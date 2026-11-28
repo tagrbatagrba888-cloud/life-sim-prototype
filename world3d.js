@@ -100,6 +100,33 @@ function makeLabel(txt){
  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tx,transparent:true,depthWrite:false}));
  sp.scale.set(9,2.25,1);return sp;
 }
+function makeBubble(txt){
+ const cv=document.createElement('canvas');cv.width=300;cv.height=88;const g=cv.getContext('2d');
+ g.fillStyle='rgba(255,255,255,.95)';g.beginPath();g.roundRect(2,2,296,70,18);g.fill();
+ g.beginPath();g.moveTo(130,70);g.lineTo(150,86);g.lineTo(170,70);g.fill();
+ g.fillStyle='#1c2733';g.font='bold 24px Tahoma,Arial';g.textAlign='center';g.textBaseline='middle';g.fillText(txt,150,38);
+ const tx=new THREE.CanvasTexture(cv);if(THREE.SRGBColorSpace)tx.colorSpace=THREE.SRGBColorSpace;
+ const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tx,transparent:true,depthWrite:false}));
+ sp.scale.set(6,1.76,1);return sp;
+}
+function npcChatter(dt){
+ if(interior||!scene)return;
+ if(bubble){
+  if(!bubbleNpc||!bubbleNpc.visible||performance.now()>bubbleUntil){scene.remove(bubble);bubble=null;bubbleNpc=null}
+  else bubble.position.set(bubbleNpc.position.x,3.1,bubbleNpc.position.z);
+ }
+ bubbleT+=dt;
+ if(bubbleT>7&&!bubble){
+  bubbleT=0;
+  const near=npcs.filter(p=>p.visible&&(p.position.x-player.x)**2+(p.position.z-player.z)**2<324);
+  if(near.length){
+   const n=near[Math.floor(Math.random()*near.length)];
+   bubble=makeBubble(NPC_LINES[Math.floor(Math.random()*NPC_LINES.length)]);
+   bubble.position.set(n.position.x,3.1,n.position.z);
+   scene.add(bubble);bubbleNpc=n;bubbleUntil=performance.now()+4200;
+  }
+ }
+}
 function buildPois(){
  for(const p of POIS){
   const g=new THREE.Group();
@@ -112,6 +139,8 @@ function buildPois(){
  }
 }
 let npcs=[], cars=[], remote={}, riding=null;
+let bubble=null, bubbleNpc=null, bubbleUntil=0, bubbleT=0;
+const NPC_LINES=['صباح الفل! 🌸','الزحمة مش طبيعية النهاردة','رايح الشغل 🏃','إيه الأخبار يا باشا؟','الكشري هنا جامد 🍲','يلا بينا 🚶','الجو جميل النهاردة ☀️','مستني الميكروباص 🚌'];
 let interior=null, savedStreet=null, interiorGroup=null;
 
 // ---- interiors: one cozy room per place ----
@@ -333,6 +362,7 @@ function loop(t){
  }
  if(window.CITY3D_ON_NEAR)window.CITY3D_ON_NEAR(near);
  animateLife(dt);
+ npcChatter(dt);
  camera.rotation.set(0,0,0);camera.rotation.order='YXZ';
  camera.rotation.y=look.yaw+Math.PI;camera.rotation.x=look.pitch;
  renderer.render(scene,camera);
