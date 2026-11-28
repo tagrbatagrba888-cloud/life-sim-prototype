@@ -420,6 +420,10 @@ function loop(t){
 window.CITY3D={
  async boot(el,q){
   container=el;quality=q||'med';
+  if(built&&renderer){
+   if(renderer.domElement.parentNode!==el)el.appendChild(renderer.domElement);
+   resize();this.setActive(true);return;
+  }
   try{
    await loadThree();
    setupScene();makeRenderer();built=true;
@@ -436,7 +440,13 @@ window.CITY3D={
  setQuality(q){
   quality=q;if(!built)return;
   const keep={x:player.x,z:player.z,yaw:look.yaw};
+  const wasIn=interior;
+  interior=null;interiorGroup=null;
   setupScene();makeRenderer();
+  if(wasIn){
+   for(const ch of scene.children)ch.visible=false;
+   interiorGroup=buildInterior(wasIn);scene.add(interiorGroup);interior=wasIn;
+  }
   player.x=keep.x;player.z=keep.z;look.yaw=keep.yaw;
  },
  resize,
