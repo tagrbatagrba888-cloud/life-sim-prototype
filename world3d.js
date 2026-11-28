@@ -109,7 +109,12 @@ function buildPois(){
   g.position.set(p.x,0,p.z);scene.add(g);
  }
 }
-let npcs=[], cars=[];
+let npcs=[], cars=[], remote={};
+function makeAvatar(name){
+ const g=makePerson();
+ const lbl=makeLabel(name||'لاعب');lbl.position.y=2.9;lbl.scale.set(5,1.25,1);g.add(lbl);
+ return g;
+}
 function makePerson(){
  const g=new THREE.Group();
  const shirt=[0xc0392b,0x2980b9,0x27ae60,0x8e44ad,0xd35400,0x16a085][Math.floor(Math.random()*6)];
@@ -134,6 +139,7 @@ function makeCar(micro){
 }
 function spawnLife(){
  npcs=[];cars=[];
+ for(const id in remote)scene.add(remote[id]);
  const q=Q[quality],blk=26;
  for(let i=0;i<q.npc;i++){
   const p=makePerson();
@@ -273,7 +279,15 @@ window.CITY3D={
   player.x=keep.x;player.z=keep.z;look.yaw=keep.yaw;
  },
  resize,
- pos(){return {x:player.x,z:player.z}},
+ pos(){return {x:player.x,z:player.z,yaw:look.yaw}},
+ peers:{
+  set(id,d){ if(!scene)return; let r=remote[id];
+   if(!r){r=makeAvatar(d.name);remote[id]=r;scene.add(r)}
+   r.position.set(d.x,0,d.z); if(d.yaw!=null)r.rotation.y=d.yaw;
+  },
+  remove(id){const r=remote[id];if(r){scene.remove(r);delete remote[id]}},
+  count(){return Object.keys(remote).length},
+ },
 };
 
 // auto-boot when the module is ready (module scripts execute after the classic game script)
