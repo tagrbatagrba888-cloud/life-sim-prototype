@@ -109,7 +109,7 @@ function buildPois(){
   g.position.set(p.x,0,p.z);scene.add(g);
  }
 }
-let npcs=[], cars=[], remote={};
+let npcs=[], cars=[], remote={}, riding=null;
 function makeAvatar(name){
  const g=makePerson();
  const lbl=makeLabel(name||'لاعب');lbl.position.y=2.9;lbl.scale.set(5,1.25,1);g.add(lbl);
@@ -148,7 +148,7 @@ function spawnLife(){
  }
  for(let i=0;i<q.cars;i++){
   const micro=i%3===2, c=makeCar(micro);
-  c.userData={z:(i%2?1:-1)*(13+(i>>1)*blk), x:(Math.random()*2-1)*80, dir:i%2?1:-1, sp:micro?6.5+Math.random()*2:8.5+Math.random()*4};
+  c.userData={micro:micro,z:(i%2?1:-1)*(13+(i>>1)*blk), x:(Math.random()*2-1)*80, dir:i%2?1:-1, sp:micro?6.5+Math.random()*2:8.5+Math.random()*4};
   c.rotation.y=c.userData.dir>0?Math.PI/2:-Math.PI/2;
   scene.add(c);cars.push(c);
  }
@@ -172,6 +172,7 @@ function animateLife(dt){
  }
 }
 function setupScene(){
+ riding=null;
  const q=Q[quality];
  scene=new THREE.Scene();
  scene.background=new THREE.Color(0xf2b56b); // Cairo dusk
@@ -244,8 +245,13 @@ function loop(t){
  const mx=Math.sin(look.yaw)*fwd+Math.cos(look.yaw)*str;
  const mz=Math.cos(look.yaw)*fwd-Math.sin(look.yaw)*str;
  const b=scene.userData.bounds;
+ if(riding){
+  if(!cars.includes(riding))riding=null;
+  else{player.x=riding.position.x;player.z=riding.position.z+1.4}
+ }else{
  player.x=Math.max(-b,Math.min(b,player.x+mx*sp));
  player.z=Math.max(-b,Math.min(b,player.z+mz*sp));
+ }
  camera.position.set(player.x,1.7,player.z);
  let near=null;
  for(const p of POIS){const dx=p.x-player.x,dz=p.z-player.z;if(dx*dx+dz*dz<49){near=p;break}}
@@ -287,6 +293,17 @@ window.CITY3D={
   },
   remove(id){const r=remote[id];if(r){scene.remove(r);delete remote[id]}},
   count(){return Object.keys(remote).length},
+ },
+ bus:{
+  near(){ if(!scene||riding)return null;
+   let best=null,bd=25;
+   for(const c of cars){ if(!c.userData.micro)continue;
+    const dx=c.position.x-player.x,dz=c.position.z-player.z,d=dx*dx+dz*dz;
+    if(d<bd){bd=d;best=c} }
+   return best },
+  ride(){const b=this.near();if(!b)return false;riding=b;return true},
+  leave(){riding=null},
+  riding(){return !!riding},
  },
 };
 
