@@ -1,7 +1,7 @@
 // محاكي الحياة الواقعية - 3D city module (Three.js, free/CC0 procedural assets)
 let THREE=null, renderer=null, scene=null, camera=null, raf=0, active=false, built=false;
 let buildings=[], palms=[], lamps=[], keys={}, joy={x:0,y:0,on:false,id:null}, look={yaw:0,pitch:0,dragId:null,lx:0,ly:0};
-let camPos={x:0,y:2.7,z:2}, lastDragT=0;
+let camPos={x:0,y:2.7,z:2}, lastDragT=0, stepT=0, wasDrv=false;
 let player={x:0,z:8}, quality='med', container=null, lastT=0;
 let sunRef=null, hemiRef=null, dayTime=0.4;
 
@@ -440,7 +440,12 @@ function loop(t){
  if(ln>.25&&performance.now()-lastDragT>700){const des=Math.atan2(mx,mz);let dd=des-look.yaw;while(dd>Math.PI)dd-=2*Math.PI;while(dd<-Math.PI)dd+=2*Math.PI;look.yaw+=dd*Math.min(1,dt*3.2)}
  player.x=Math.max(-b,Math.min(b,player.x+mx*sp));
  player.z=Math.max(-b,Math.min(b,player.z+mz*sp));
+ // footsteps
+ if(ln>.25){stepT+=dt;if(stepT>.36){stepT=0;if(typeof SND!=='undefined')SND.step()}}else stepT=.2
  }
+ // engine sound state
+ if(!!driving!==wasDrv){wasDrv=!!driving;if(typeof SND!=='undefined')SND.engine(wasDrv)}
+ if(driving&&typeof SND!=='undefined')SND.engine(true,Math.abs(dSpeed));
  // third-person follow camera: smooth, pulls in when a building blocks it
  const tpD=driving?10:(interior?3.0:5.2), tpH=driving?4.6:2.7;
  let tpx=player.x-Math.sin(look.yaw)*tpD, tpz=player.z-Math.cos(look.yaw)*tpD;
@@ -527,12 +532,14 @@ window.CITY3D={
   for(const ch of scene.children)ch.visible=false;
   interiorGroup=buildInterior(id);scene.add(interiorGroup);
   interior=id;player.x=0;player.z=4.2;look.yaw=Math.PI;
+  if(typeof SND!=='undefined')SND.door();
   camPos.x=player.x-Math.sin(look.yaw)*3;camPos.y=2.7;camPos.z=player.z-Math.cos(look.yaw)*3;
   scene.userData.bounds=8.5;applyDayTime();
   return true;
  },
  exit(){
   if(!interior)return;
+  if(typeof SND!=='undefined')SND.door();
   scene.remove(interiorGroup);interiorGroup=null;interior=null;
   for(const ch of scene.children)ch.visible=true;
   const b=scene.userData;b.bounds=(Q[quality].blocks*26)/2+40;
