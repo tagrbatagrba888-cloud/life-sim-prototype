@@ -73,7 +73,7 @@ canvas{width:100%;height:110px;background:#fff;border-radius:10px}
 .phbtn.red{background:#b03030}
 #phoneHomeBar{text-align:center;padding-top:8px}
 #phoneHomeBar button{border:0;background:#ffffff22;color:#fff;border-radius:14px;padding:4px 18px;font-size:11px;font-family:inherit;cursor:pointer}
-#charModal{position:fixed;inset:0;background:#000000cc;z-index:40;display:none;align-items:center;justify-content:center;padding:14px}
+#charModal,#evtModal{position:fixed;inset:0;background:#000000cc;z-index:40;display:none;align-items:center;justify-content:center;padding:14px}
 .mbox{background:var(--sand);border-radius:18px;padding:16px;width:min(430px,94vw);max-height:92vh;overflow-y:auto}
 #charList{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
 .ccard{background:#fff;border:2px solid #e8e2df;border-radius:12px;padding:10px;text-align:center;cursor:pointer;font-size:13px}
@@ -104,6 +104,7 @@ canvas{width:100%;height:110px;background:#fff;border-radius:10px}
 <div class="toast" id="toast"></div>
 <div id="phone" onclick="if(event.target===this)closePhone()"><div id="phoneFrame"><div id="phoneScr"></div><div id="phoneHomeBar"><button onclick="phoneHome()">⬤</button></div></div></div>
 <div id="charModal"><div class="mbox"><h2 style="font-size:16px;margin-bottom:4px">مين انت في المدينة؟ 🌆</h2><div class="muted" style="margin-bottom:10px">اختار شخصيتك — كل واحدة ليها ميزة حقيقية في اللعب</div><div id="charList"></div><input id="charName" placeholder="اسمك (اختياري — هنناديك بيه)"><button class="btn" onclick="startChar()">🚀 ابدأ حياتك</button></div></div>
+<div id="evtModal"><div class="mbox" id="evtBox"></div></div>
 <script>
 'use strict';
 const fmt=n=>Math.round(n).toLocaleString('en-US')+' ج';
@@ -142,6 +143,7 @@ const NEWS=[
 ];
 const DAY_MS=90000, EXPENSES=[['أكل',15],['سكن',25],['مواصلات',5]];
 let S=load()||{cash:200,bank:0,loan:0,day:1,xp:0,lvl:1,job:null,shifts:0,energy:4,hold:{},log:[],news:null,dayStart:Date.now(),quality:'med'};
+if(S.karma==null)S.karma=0;
 if(!S.biz)S.biz={};
 if(!S.msgs)S.msgs=[];
 if(!S.quality)S.quality='med';
@@ -282,9 +284,10 @@ window.CITY3D_ON_NEAR=p=>{
  b.style.display=p?'block':'none';
  if(p)b.textContent=(p.id==='__exit'?'🚪 اخرج للشارع':p.id==='__desk'?'🖥️ ابدأ الوردية':p.id==='food'?'🍲 كشري ١٥ج (+طاقة)':'🚪 ادخل: '+p.label);
 };
+let inside=false;
 function enterPoi(){
  if(!nearPoi)return;
- if(nearPoi.id==='__exit'){if(window.CITY3D&&CITY3D.exit)CITY3D.exit();nearPoi=null;lastPoiBtn='X';return}
+ if(nearPoi.id==='__exit'){if(window.CITY3D&&CITY3D.exit)CITY3D.exit();inside=false;nearPoi=null;lastPoiBtn='X';return}
  if(nearPoi.id==='__desk'){startMiniWork();return}
  if(nearPoi.id==='food'){
   if(S.cash<15){toast('معاكش ١٥ ج للكشري 🥲');return}
@@ -292,6 +295,7 @@ function enterPoi(){
   S.cash-=15;S.energy++;log('كلت كشري من العربة (+1 طاقة)');toast('كشري! ⚡ +1');questDone('koshary');save();render();return;
  }
  if(window.CITY3D&&CITY3D.enter&&CITY3D.enter(nearPoi.id)){
+  inside=true;
   toast('دخلت '+nearPoi.label+' — الباب الأخضر للخروج 🚪');
   nearPoi=null;lastPoiBtn='X';return;
  }
@@ -374,6 +378,37 @@ function driveBus(){
  if(!CITY3D.drive.near()){toast('مفيش ميكروباص واقف جنبك دلوقتي 🚐');return}
  CITY3D.drive.enter();lastDriveBtn='X';toast('🚐 إنت السواق دلوقتي! الركاب بيدفعولك وانت ماشي');log('سوقت الميكروباص 🚐');hud()}
 setInterval(()=>{ if(window.CITY3D&&CITY3D.drive&&CITY3D.drive.active()){const m=CITY3D.drive.collect(); if(m>0){S.cash+=m;toast(`🚐 راكب دفع ${fmt(m)}!`);log(`أجرة راكب +${fmt(m)}`);save();hud();refreshCityHud()}} },1000);
+const EVENTS=[
+ {e:'🧑‍🤝‍🧑',t:'صاحبك علي واقف محتاج ٣٠ ج يقضي مصلحة',a:[['أديله ٣٠ ج 🤝',()=>{if(S.cash<30)return 'معاكش ٣٠ ج كاش! 🥲';S.cash-=30;S.karma+=2;log('ساعدت علي بـ ٣٠ ج');return 'علي مش هينساها لك ❤️ (+سمعة)'}],['مش دلوقتي 🙅',()=>{S.karma-=1;log('رفضت تساعد علي');return 'علي زعلان شوية..'}]]},
+ {e:'👛',t:'لقيت محفظة مرمية على الأرض فيها ٢٥ ج',a:[['خدها 💰',()=>{S.cash+=25;S.karma-=1;log('لقيت محفظة وخدتها (+٢٥ ج)');return '+٢٥ ج.. بس ضميرك مش مرتاح'}],['سلّمها للشرطة 👮',()=>{S.cash+=5;S.karma+=2;log('سلمت محفظة للشرطة');return 'الشرطة كافأتك بـ ٥ ج (+سمعة)'}]]},
+ {e:'🐱',t:'قطة جعانة ميأو جنبك',a:[['اشتريلها أكل (٥ ج) 🍗',()=>{if(S.cash<5)return 'معاكش ٥ ج! 🥲';S.cash-=5;S.karma+=1;log('أطعمت قطة جعانة');return 'القطة مبسوطة وانت كمان 🐾 (+سمعة)'}],['كمّل مشيك 🚶',()=>'القطة بصتلك بصة طويلة..']]},
+ {e:'🤕',t:'راجل وقع من على العجلة قدامك',a:[['ساعده 🚑',()=>{S.karma+=2;if(Math.random()<.5){S.cash+=20;log('ساعدت حد وقع — وهوّلك ٢٠ ج شكرًا');return 'الراجل سلّم على إيدك وهوّلك ٢٠ ج! 🎉'}log('ساعدت حد وقع في الشارع');return 'الراجل شكرك من قلبه (+سمعة)'}],['مش شغلتي 😶',()=>{S.karma-=1;return 'مشيت وخلاص..'}]]},
+ {e:'🎫',t:'واحد بيعرض عليك ورقة يانصيب بـ ١٠ ج',a:[['اشتريها 🎫',()=>{if(S.cash<10)return 'معاكش ١٠ ج! 🥲';S.cash-=10;if(Math.random()<.3){S.cash+=60;log('يانصيب كسبان! +٦٠ ج');return '🎉 كسبت ٦٠ ج!!'}log('ورقة يانصيب خسرت');return 'خسرت.. الورقة فاضية 😅'}],['لأ شكرًا 🚫',()=>'قرار حكيم غالبًا 😄']]},
+];
+let evtT=40;
+function showEvent(e){
+ const b=document.getElementById('evtBox');window._evt=e;
+ b.innerHTML=`<h2 style="font-size:16px;margin-bottom:6px">${e.e} موقف!</h2><div class="msg">${e.t}</div>`+e.a.map((x,i)=>`<button class="btn" style="margin-top:8px" onclick="pickEvt(${i})">${x[0]}</button>`).join('');
+ document.getElementById('evtModal').style.display='flex';
+}
+function pickEvt(i){
+ const e=window._evt;if(!e)return;
+ const r=e.a[i][1]();
+ document.getElementById('evtModal').style.display='none';window._evt=null;
+ if(r)toast(r);
+ save();hud();refreshCityHud();
+}
+setInterval(()=>{
+ if(!window.CITY3D||!CITY3D.pos)return;
+ const em=document.getElementById('evtModal');
+ if(!em||em.style.display==='flex'||inside)return;
+ if(document.getElementById('charModal').style.display==='flex')return;
+ if(CITY3D.bus&&(CITY3D.bus.riding()||(CITY3D.drive&&CITY3D.drive.active())))return;
+ evtT--;if(evtT>0)return;
+ evtT=45+Math.floor(Math.random()*30);
+ showEvent(EVENTS[Math.floor(Math.random()*EVENTS.length)]);
+},1000);
+window.__evt=()=>{evtT=0};
 function refreshCityHud(){const ch=document.getElementById('city-hud');if(!ch)return;
  const on=ch.querySelector('#onlineN'),n=on?on.textContent:'1';
  ch.innerHTML=`💵 ${fmt(S.cash)} · 🏦 ${fmt(S.bank)} · ⚡${S.energy} · يوم ${S.day} · 🌐 <span id="onlineN">${n}</span>`}
@@ -425,7 +460,7 @@ function openApp(a){
   const cols={200:'#3e7c4f',100:'#8b6f47',50:'#7a4a6b',20:'#4a5a8c',10:'#8c4a4a',5:'#5a6b4a',1:'#666a70'};
   let left=Math.round(S.cash),rows='';
   den.forEach(d=>{const n=Math.floor(left/d);left-=n*d;if(n>0)rows+=`<div style="display:flex;align-items:center;gap:10px;margin-bottom:7px"><div style="width:56px;height:28px;border-radius:5px;background:${cols[d]};display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;color:#fff;box-shadow:0 1px 3px #0009;border:1px solid #ffffff33">${d} ج</div><span style="font-size:12.5px;color:#cfd8df">× ${n}</span><span style="margin-inline-start:auto;font-size:12.5px;color:#9fb2c1">${fmt(d*n)}</span></div>`});
-  s.innerHTML=`<h3>💵 محفظتي</h3><div style="font-size:24px;font-weight:800;margin-bottom:12px">${fmt(S.cash)}</div>${rows||'<div class="msg">الكاش صفر.. روح اشتغل! 💪</div>'}<div class="msg" style="margin-top:10px"><b>في البنك:</b> ${fmt(S.bank)} — بيكسب فايدة كل يوم${S.loan>0?`<br><b style="color:#e88">عليك قرض:</b> ${fmt(S.loan)}`:''}</div>`;
+  s.innerHTML=`<h3>💵 محفظتي</h3><div style="font-size:24px;font-weight:800;margin-bottom:12px">${fmt(S.cash)}</div>${rows||'<div class="msg">الكاش صفر.. روح اشتغل! 💪</div>'}<div class="msg" style="margin-top:10px"><b>في البنك:</b> ${fmt(S.bank)} — بيكسب فايدة كل يوم<br><b>⭐ سمعتك:</b> ${S.karma||0}${S.loan>0?`<br><b style="color:#e88">عليك قرض:</b> ${fmt(S.loan)}`:''}</div>`;
  }
  if(a==='bank'||a==='stocks'||a==='work'){closePhone();setTab(a)}
  if(a==='cam'){
