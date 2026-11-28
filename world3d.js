@@ -112,6 +112,49 @@ function buildPois(){
  }
 }
 let npcs=[], cars=[], remote={}, riding=null;
+let interior=null, savedStreet=null, interiorGroup=null;
+
+// ---- interiors: one cozy room per place ----
+const INTERIORS={
+ office:{name:'🏢 المكتب',carpet:0x5b6b7c,wall:0xcfd6dd,props:[['desk',0,-3],['desk',-4.5,-4.5],['desk',4.5,-4.5],['plant',8,-6]]},
+ bank:{name:'🏦 البنك',carpet:0x4c5b50,wall:0xd8d2c4,props:[['counter',0,-4],['plant',-8,-6],['plant',8,-6],['sofa',-6,2]]},
+ home:{name:'🏠 البيت',carpet:0x7a5c48,wall:0xe3d7c8,props:[['bed',-5,-4],['table',3,-3],['sofa',5,2],['plant',-8,4]]},
+ biz:{name:'🏬 المحلات',carpet:0x6b5e52,wall:0xdccfc0,props:[['shelf',-6,-4],['shelf',0,-4],['shelf',6,-4],['counter',3,1]]},
+ stock:{name:'📈 البورصة',carpet:0x3c4654,wall:0xc8ccd4,props:[['screen',0,-6],['desk',-4,-2],['desk',4,-2],['plant',8,-6]]},
+ food:{name:'🍲 عربة الكشري',carpet:0x74552f,wall:0xe8dcc8,props:[['counter',0,-3],['table',-5,0],['table',5,0],['plant',8,-6]]},
+};
+function makeProp(kind,x,z){
+ const g=new THREE.Group();
+ const box=(w,h,d,c,y)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color:c,roughness:.85}));m.position.y=y;return m};
+ if(kind==='desk'){g.add(box(2.4,.15,1.2,0x8a6a48,.95));g.add(box(.15,.9,1.1,0x6e5439,.45));g.children[1].position.x=-1;const l2=box(.15,.9,1.1,0x6e5439,.45);l2.position.x=1;g.add(l2);const scr=box(.9,.55,.06,0x1a2630,1.35);g.add(scr)}
+ else if(kind==='counter'){g.add(box(6,1.1,1,0x9a7b52,.55));const top=box(6.3,.12,1.2,0xc9b18a,1.16);g.add(top)}
+ else if(kind==='bed'){g.add(box(2.2,.5,3.4,0x7c4a3a,.35));const pil=box(1.6,.22,.8,0xf2ede4,.7);pil.position.z=-1.2;g.add(pil)}
+ else if(kind==='sofa'){g.add(box(2.6,.55,1.1,0x88444f,.35));const bk=box(2.6,.8,.3,0x88444f,.85);bk.position.z=-.4;g.add(bk)}
+ else if(kind==='table'){g.add(box(1.4,.1,1.4,0x8a6a48,.85));g.add(box(.14,.8,.14,0x6e5439,.4))}
+ else if(kind==='shelf'){const s=box(2.4,2.4,.6,0x8a6a48,1.2);g.add(s);for(let i=0;i<3;i++){const it=box(.5,.4,.4,[0xc0392b,0x2980b9,0xf39c12][i],1.9-i*.6);it.position.x=-.7+i*.7;it.position.z=.35;g.add(it)}}
+ else if(kind==='screen'){const w=box(6,2.2,.15,0x0d1b12,2.2);w.material.emissive=new THREE.Color(0x0f7b6c);w.material.emissiveIntensity=.9;g.add(w)}
+ else if(kind==='plant'){g.add(box(.5,.5,.5,0xa0562f,.25));const leaf=new THREE.Mesh(new THREE.SphereGeometry(.55,7,7),new THREE.MeshStandardMaterial({color:0x2e7d43,roughness:1}));leaf.position.y=1;g.add(leaf)}
+ g.position.set(x,0,z);return g;
+}
+function buildInterior(id){
+ const cfg=INTERIORS[id];
+ const g=new THREE.Group();
+ const floor=new THREE.Mesh(new THREE.PlaneGeometry(20,15),new THREE.MeshStandardMaterial({color:cfg.carpet,roughness:1}));
+ floor.rotation.x=-Math.PI/2;g.add(floor);
+ const wm=new THREE.MeshStandardMaterial({color:cfg.wall,roughness:.95});
+ const back=new THREE.Mesh(new THREE.BoxGeometry(20,4.5,.4),wm);back.position.set(0,2.25,-7.5);g.add(back);
+ const left=new THREE.Mesh(new THREE.BoxGeometry(.4,4.5,15),wm);left.position.set(-10,2.25,0);g.add(left);
+ const right=left.clone();right.position.x=10;g.add(right);
+ const ceil=new THREE.Mesh(new THREE.PlaneGeometry(20,15),new THREE.MeshStandardMaterial({color:0xf5efe6}));
+ ceil.rotation.x=Math.PI/2;ceil.position.y=4.5;g.add(ceil);
+ const pl=new THREE.PointLight(0xffeccc,1.1,32);pl.position.set(0,4,0);g.add(pl);
+ for(const [k,x,z] of cfg.props)g.add(makeProp(k,x,z));
+ const lbl=makeLabel(cfg.name);lbl.position.set(0,3.4,-7);g.add(lbl);
+ const door=new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,2.6,10),new THREE.MeshStandardMaterial({color:0x16a34a,emissive:0x16a34a,emissiveIntensity:1.1}));
+ door.position.set(0,1.3,6.8);g.add(door);
+ const dlbl=makeLabel('🚪 الخروج');dlbl.scale.set(4.5,1.12,1);dlbl.position.set(0,3,6.8);g.add(dlbl);
+ return g;
+}
 function makeAvatar(name){
  const g=makePerson();
  const lbl=makeLabel(name||'لاعب');lbl.position.y=2.9;lbl.scale.set(5,1.25,1);g.add(lbl);
@@ -196,6 +239,7 @@ function setupScene(){
 // full Cairo day in ~4 real minutes: 0=midnight, 0.5=noon
 function applyDayTime(){
  if(!scene||!sunRef)return;
+ if(interior){scene.background=new THREE.Color(0x14100c);scene.fog.color.set(0x14100c);return}
  const el=Math.sin((dayTime-0.25)*2*Math.PI); // +1 noon, -1 midnight
  const day=Math.max(0,el);
  const dayC=new THREE.Color(0x8ec3e0),duskC=new THREE.Color(0xf2b56b),nightC=new THREE.Color(0x0b1026);
@@ -280,7 +324,12 @@ function loop(t){
  }
  camera.position.set(player.x,1.7,player.z);
  let near=null;
+ if(interior){
+  const dx=player.x,dz=player.z-6.8;
+  if(dx*dx+dz*dz<6.5)near={id:'__exit'};
+ }else{
  for(const p of POIS){const dx=p.x-player.x,dz=p.z-player.z;if(dx*dx+dz*dz<49){near=p;break}}
+ }
  if(window.CITY3D_ON_NEAR)window.CITY3D_ON_NEAR(near);
  animateLife(dt);
  camera.rotation.set(0,0,0);camera.rotation.order='YXZ';
@@ -321,6 +370,24 @@ window.CITY3D={
   count(){return Object.keys(remote).length},
  },
  time(v){ if(v==null)return dayTime; dayTime=v; applyDayTime(); },
+ inside(){return interior},
+ enter(id){
+  if(!INTERIORS[id]||interior||!scene)return false;
+  savedStreet={x:player.x,z:player.z,yaw:look.yaw};
+  for(const ch of scene.children)ch.visible=false;
+  interiorGroup=buildInterior(id);scene.add(interiorGroup);
+  interior=id;player.x=0;player.z=3.5;look.yaw=0;
+  scene.userData.bounds=8.5;applyDayTime();
+  return true;
+ },
+ exit(){
+  if(!interior)return;
+  scene.remove(interiorGroup);interiorGroup=null;interior=null;
+  for(const ch of scene.children)ch.visible=true;
+  const b=scene.userData;b.bounds=(Q[quality].blocks*26)/2+40;
+  if(savedStreet){player.x=savedStreet.x;player.z=savedStreet.z;look.yaw=savedStreet.yaw}
+  applyDayTime();
+ },
  bus:{
   near(){ if(!scene||riding)return null;
    let best=null,bd=25;
