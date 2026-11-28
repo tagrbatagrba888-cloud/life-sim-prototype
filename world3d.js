@@ -241,7 +241,7 @@ function makeCar(micro,fixCol){
  return g;
 }
 function spawnOwnCar(){
- if(!scene||ownCar||!window.S||!S.car)return false;
+ if(!scene||ownCar||typeof S==='undefined'||!S.car)return false;
  const c=makeCar(false,0xd4a017);
  const px=(typeof S.carX==='number')?S.carX:60, pz=(typeof S.carZ==='number')?S.carZ:-34;
  c.userData={micro:false,own:true,x:px,z:pz,dir:0,sp:0,h:Math.PI/2};
@@ -514,7 +514,7 @@ window.CITY3D={
   exit(){ if(!driving)return false;
    const b=driving;driving=null;dSpeed=0;
    b.userData.driven=false;
-   if(b.userData.own&&window.S){S.carX=Math.round(b.userData.x*10)/10;S.carZ=Math.round(b.userData.z*10)/10;if(window.save)save()}
+   if(b.userData.own&&typeof S!=='undefined'){S.carX=Math.round(b.userData.x*10)/10;S.carZ=Math.round(b.userData.z*10)/10;if(window.save)save()}
    player.x=b.position.x+2.2;player.z=b.position.z+2.2;
    return true },
   own(){return !!(driving&&driving.userData.own)},
