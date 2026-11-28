@@ -91,6 +91,7 @@ const POIS=[
  {id:'food',label:'🍲 عربة الكشري',x:14,z:44,color:0xef4444},
  {id:'biz',label:'🏬 المحلات',x:-14,z:46,color:0x0d9488},
  {id:'home',label:'🏠 البيت',x:36,z:38,color:0x8b5cf6},
+ {id:'home2',label:'🏡 شقة الراحة',x:-60,z:60,color:0x14b8a6},
 ];
 function makeLabel(txt){
  const cv=document.createElement('canvas');cv.width=256;cv.height=64;const g=cv.getContext('2d');
@@ -173,6 +174,7 @@ const INTERIORS={
  office:{name:'🏢 المكتب',carpet:0x5b6b7c,wall:0xcfd6dd,props:[['desk',0,-3],['desk',-4.5,-4.5],['desk',4.5,-4.5],['plant',8,-6]]},
  bank:{name:'🏦 البنك',carpet:0x4c5b50,wall:0xd8d2c4,props:[['counter',0,-4],['plant',-8,-6],['plant',8,-6],['sofa',-6,2]]},
  home:{name:'🏠 البيت',carpet:0x7a5c48,wall:0xe3d7c8,props:[['bed',-5,-4],['table',3,-3],['sofa',5,2],['plant',-8,4]]},
+ home2:{name:'🏡 شقة الراحة',carpet:0x6b7a8c,wall:0xece6da,props:[['bed',-5,-4],['sofa',5,2],['table',3,-3],['plant',-8,4],['shelf',8,-4]]},
  biz:{name:'🏬 المحلات',carpet:0x6b5e52,wall:0xdccfc0,props:[['shelf',-6,-4],['shelf',0,-4],['shelf',6,-4],['counter',3,1]]},
  stock:{name:'📈 البورصة',carpet:0x3c4654,wall:0xc8ccd4,props:[['screen',0,-6],['desk',-4,-2],['desk',4,-2],['plant',8,-6]]},
  food:{name:'🍲 عربة الكشري',carpet:0x74552f,wall:0xe8dcc8,props:[['counter',0,-3],['table',-5,0],['table',5,0],['plant',8,-6]]},
@@ -402,7 +404,7 @@ function loop(t){
   const dx=player.x,dz=player.z-6.8;
   if(dx*dx+dz*dz<6.5)near={id:'__exit'};
   else if(interior==='office'){const wx=player.x,wz=player.z+3;if(wx*wx+wz*wz<6)near={id:'__desk'}}
-  else if(interior==='home'){const wx=player.x+5,wz=player.z+4;if(wx*wx+wz*wz<6)near={id:'__bed'}}
+  else if(interior==='home'||interior==='home2'){const wx=player.x+5,wz=player.z+4;if(wx*wx+wz*wz<6)near={id:'__bed'}}
  }else{
  for(const p of POIS){const dx=p.x-player.x,dz=p.z-player.z;if(dx*dx+dz*dz<49){near=p;break}}
  }
