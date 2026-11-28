@@ -109,6 +109,30 @@ function makeBubble(txt){
  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tx,transparent:true,depthWrite:false}));
  sp.scale.set(6,1.76,1);return sp;
 }
+// rain: a shower window opens every ~110s of outdoor play and lasts ~35s
+function makeRain(){
+ const N=quality==='low'?250:600;
+ const pos=new Float32Array(N*3);
+ for(let i=0;i<N;i++){pos[i*3]=player.x+(Math.random()*2-1)*25;pos[i*3+1]=Math.random()*22;pos[i*3+2]=player.z+(Math.random()*2-1)*25}
+ const geo=new THREE.BufferGeometry();
+ geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+ const mat=new THREE.PointsMaterial({color:0x9fb8cc,size:.14,transparent:true,opacity:.75});
+ const pts=new THREE.Points(geo,mat);pts.visible=false;
+ return pts;
+}
+function updateRain(dt){
+ if(!rainPts||interior){if(rainPts)rainPts.visible=false;return}
+ rainRoll+=dt;
+ raining=(rainRoll%110)>75;
+ rainPts.visible=raining;
+ if(!raining)return;
+ const a=rainPts.geometry.attributes.position.array;
+ for(let i=0;i<a.length;i+=3){
+  a[i+1]-=dt*16;
+  if(a[i+1]<0){a[i+1]=22;a[i]=player.x+(Math.random()*2-1)*25;a[i+2]=player.z+(Math.random()*2-1)*25}
+ }
+ rainPts.geometry.attributes.position.needsUpdate=true;
+}
 function npcChatter(dt){
  if(interior||!scene)return;
  if(bubble){
@@ -140,6 +164,7 @@ function buildPois(){
 }
 let npcs=[], cars=[], remote={}, riding=null;
 let bubble=null, bubbleNpc=null, bubbleUntil=0, bubbleT=0;
+let raining=false, rainPts=null, rainRoll=0;
 const NPC_LINES=['صباح الفل! 🌸','الزحمة مش طبيعية النهاردة','رايح الشغل 🏃','إيه الأخبار يا باشا؟','الكشري هنا جامد 🍲','يلا بينا 🚶','الجو جميل النهاردة ☀️','مستني الميكروباص 🚌'];
 let interior=null, savedStreet=null, interiorGroup=null;
 
@@ -263,6 +288,7 @@ function setupScene(){
  scene.userData.bounds=city.userData.bounds;
  buildPois();
  spawnLife();
+ rainPts=makeRain();scene.add(rainPts);
  applyDayTime();
 }
 
@@ -272,11 +298,12 @@ function applyDayTime(){
  if(interior){scene.background=new THREE.Color(0x14100c);scene.fog.color.set(0x14100c);return}
  const el=Math.sin((dayTime-0.25)*2*Math.PI); // +1 noon, -1 midnight
  const day=Math.max(0,el);
- const dayC=new THREE.Color(0x8ec3e0),duskC=new THREE.Color(0xf2b56b),nightC=new THREE.Color(0x0b1026);
+ const dayC=new THREE.Color(0x8ec3e0),duskC=new THREE.Color(0xf2b56b),nightC=new THREE.Color(0x0b1026),rainC=new THREE.Color(0x5a6470);
  const duskiness=Math.max(0,1-Math.abs(el)*3);
- const c=el>0?nightC.clone().lerp(dayC,Math.min(1,el*2.2)).lerp(duskC,duskiness*.8):nightC.clone();
+ let c=el>0?nightC.clone().lerp(dayC,Math.min(1,el*2.2)).lerp(duskC,duskiness*.8):nightC.clone();
+ if(raining&&day>0)c.lerp(rainC,.72);
  scene.background=c;scene.fog.color.copy(c);
- sunRef.intensity=0.12+1.5*day;
+ sunRef.intensity=(0.12+1.5*day)*(raining?.45:1);
  sunRef.position.set(-80*Math.cos((dayTime-0.25)*2*Math.PI),8+55*Math.max(.04,day),30);
  hemiRef.intensity=0.18+0.6*day;
  for(const l of lamps)for(const ch of l.children)if(ch.isPointLight)ch.intensity=0.2+1.1*(1-day);
@@ -364,6 +391,7 @@ function loop(t){
  if(window.CITY3D_ON_NEAR)window.CITY3D_ON_NEAR(near);
  animateLife(dt);
  npcChatter(dt);
+ updateRain(dt);
  camera.rotation.set(0,0,0);camera.rotation.order='YXZ';
  camera.rotation.y=look.yaw+Math.PI;camera.rotation.x=look.pitch;
  renderer.render(scene,camera);
@@ -404,6 +432,7 @@ window.CITY3D={
  time(v){ if(v==null)return dayTime; dayTime=v; applyDayTime(); },
  inside(){return interior},
  _dbg(){return{bubbleT:+bubbleT.toFixed(1),bubble:!!bubble,nearN:npcs.filter(p=>p.visible&&(p.position.x-player.x)**2+(p.position.z-player.z)**2<324).length}},
+ rain(v){ if(v==null)return raining; rainRoll=v?76:0; },
  enter(id){
   if(!INTERIORS[id]||interior||!scene)return false;
   savedStreet={x:player.x,z:player.z,yaw:look.yaw};
