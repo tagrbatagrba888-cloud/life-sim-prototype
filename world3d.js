@@ -402,6 +402,7 @@ function loop(t){
   const dx=player.x,dz=player.z-6.8;
   if(dx*dx+dz*dz<6.5)near={id:'__exit'};
   else if(interior==='office'){const wx=player.x,wz=player.z+3;if(wx*wx+wz*wz<6)near={id:'__desk'}}
+  else if(interior==='home'){const wx=player.x+5,wz=player.z+4;if(wx*wx+wz*wz<6)near={id:'__bed'}}
  }else{
  for(const p of POIS){const dx=p.x-player.x,dz=p.z-player.z;if(dx*dx+dz*dz<49){near=p;break}}
  }
