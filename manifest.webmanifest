@@ -2,7 +2,7 @@
  "name": "محاكي الحياة الواقعية",
  "short_name": "محاكي الحياة",
  "start_url": "./index.html",
- "display": "standalone",
+ "display": "fullscreen",
  "dir": "rtl",
  "lang": "ar",
  "background_color": "#0e3a34",
