@@ -93,6 +93,7 @@ const POIS=[
  {id:'home',label:'🏠 البيت',x:36,z:38,color:0x8b5cf6},
  {id:'home2',label:'🏡 شقة الراحة',x:-60,z:60,color:0x14b8a6},
  {id:'car',label:'🚗 معرض العربيات',x:60,z:-40,color:0xe11d48},
+ {id:'cafe',label:'☕ قهوة النصر',x:-64,z:-6,color:0xb45309},
 ];
 function makeLabel(txt){
  const cv=document.createElement('canvas');cv.width=256;cv.height=64;const g=cv.getContext('2d');
@@ -179,6 +180,7 @@ const INTERIORS={
  biz:{name:'🏬 المحلات',carpet:0x6b5e52,wall:0xdccfc0,props:[['shelf',-6,-4],['shelf',0,-4],['shelf',6,-4],['counter',3,1]]},
  stock:{name:'📈 البورصة',carpet:0x3c4654,wall:0xc8ccd4,props:[['screen',0,-6],['desk',-4,-2],['desk',4,-2],['plant',8,-6]]},
  food:{name:'🍲 عربة الكشري',carpet:0x74552f,wall:0xe8dcc8,props:[['counter',0,-3],['table',-5,0],['table',5,0],['plant',8,-6]]},
+ cafe:{name:'☕ قهوة النصر',carpet:0x6b4a2f,wall:0xe8d9be,props:[['counter',0,-4],['table',-4,0],['table',4,0],['sofa',6,3],['plant',-8,-6]]},
 };
 function makeProp(kind,x,z){
  const g=new THREE.Group();
@@ -415,6 +417,7 @@ function loop(t){
   if(dx*dx+dz*dz<6.5)near={id:'__exit'};
   else if(interior==='office'){const wx=player.x,wz=player.z+3;if(wx*wx+wz*wz<6)near={id:'__desk'}}
   else if(interior==='home'||interior==='home2'){const wx=player.x+5,wz=player.z+4;if(wx*wx+wz*wz<6)near={id:'__bed'}}
+  else if(interior==='cafe'){const wx=player.x,wz=player.z+4;if(wx*wx+wz*wz<6)near={id:'__barista'}}
  }else{
  for(const p of POIS){const dx=p.x-player.x,dz=p.z-player.z;if(dx*dx+dz*dz<49){near=p;break}}
  }
