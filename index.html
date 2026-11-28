@@ -290,13 +290,16 @@ function enterPoi(){
   S.cash-=15;S.energy++;log('كلت كشري من العربة (+1 طاقة)');toast('كشري! ⚡ +1');save();render();
  }
 }
+function busFare(){const t=(window.CITY3D&&CITY3D.time)?CITY3D.time():0.4;return (t<0.25||t>0.75)?8:5}
 let lastRideBtn='X';
 setInterval(()=>{
  const b=document.getElementById('ride-btn');if(!b||!window.CITY3D||!CITY3D.bus)return;
- const on=CITY3D.bus.riding(),show=on||!!CITY3D.bus.near(),key=on?'off':(show?'on':'');
+ const on=CITY3D.bus.riding(),show=on||!!CITY3D.bus.near();
+ if(!show){if(lastRideBtn!==''){lastRideBtn='';b.style.display='none'}return}
+ const key=(on?'off':'on')+busFare();
  if(key===lastRideBtn)return;lastRideBtn=key;
- b.style.display=key?'block':'none';
- b.textContent=on?'🚶 انزل من الميكروباص':'🚌 اركب الميكروباص (٥ج)';
+ b.style.display='block';
+ b.textContent=on?'🚶 انزل من الميكروباص':`🚌 اركب الميكروباص (${busFare()}ج${busFare()>5?' · أجرة ليلية':''})`;
 },500);
 function refreshCityHud(){const ch=document.getElementById('city-hud');if(!ch)return;
  const on=ch.querySelector('#onlineN'),n=on?on.textContent:'1';
@@ -304,9 +307,10 @@ function refreshCityHud(){const ch=document.getElementById('city-hud');if(!ch)re
 function rideBus(){
  if(!window.CITY3D||!CITY3D.bus)return;
  if(CITY3D.bus.riding()){CITY3D.bus.leave();lastRideBtn='X';toast('نزلت 🚶 الحمد لله وصلت');return}
- if(S.cash<5){toast('معاكش ٥ ج أجرة الميكروباص 🥲');return}
+ const fare=busFare();
+ if(S.cash<fare){toast(`معاكش ${fare} ج أجرة الميكروباص 🥲`);return}
  if(!CITY3D.bus.near()){toast('مفيش ميكروباص عدّى دلوقتي — استنى لحظة 🚌');return}
- S.cash-=5;CITY3D.bus.ride();lastRideBtn='X';log('ركبت الميكروباص (٥ج)');toast('ركبت 🚌 اتفرج على المدينة');save();hud();refreshCityHud();
+ S.cash-=fare;CITY3D.bus.ride();lastRideBtn='X';log(`ركبت الميكروباص (${fare}ج)`);toast(fare>5?'أجرة ليلية 🌙 ركبت 🚌':'ركبت 🚌 اتفرج على المدينة');save();hud();refreshCityHud();
 }
 function toggleFS(){const d=document;if(d.fullscreenElement){d.exitFullscreen()}else if(d.documentElement.requestFullscreen){d.documentElement.requestFullscreen().catch(()=>{})}}
 /* ---------- in-game phone ---------- */
