@@ -1,9 +1,10 @@
-const CACHE = 'lifesim-v4';
+const CACHE = 'lifesim-v5';
 const FILES = [
   './index.html',
   './manifest.webmanifest',
   './world3d.js',
   'https://unpkg.com/three@0.160.0/build/three.module.js',
+  'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js',
 ];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)));
