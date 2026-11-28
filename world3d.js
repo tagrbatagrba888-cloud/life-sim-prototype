@@ -147,7 +147,8 @@ function buildInterior(id){
  const right=left.clone();right.position.x=10;g.add(right);
  const ceil=new THREE.Mesh(new THREE.PlaneGeometry(20,15),new THREE.MeshStandardMaterial({color:0xf5efe6}));
  ceil.rotation.x=Math.PI/2;ceil.position.y=4.5;g.add(ceil);
- const pl=new THREE.PointLight(0xffeccc,1.1,32);pl.position.set(0,4,0);g.add(pl);
+ const amb=new THREE.AmbientLight(0xfff4e0,1.05);g.add(amb);
+ const pl=new THREE.PointLight(0xffeccc,55,40);pl.position.set(0,4,0);g.add(pl);
  for(const [k,x,z] of cfg.props)g.add(makeProp(k,x,z));
  const lbl=makeLabel(cfg.name);lbl.position.set(0,3.4,-7);g.add(lbl);
  const door=new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,2.6,10),new THREE.MeshStandardMaterial({color:0x16a34a,emissive:0x16a34a,emissiveIntensity:1.1}));
@@ -376,7 +377,7 @@ window.CITY3D={
   savedStreet={x:player.x,z:player.z,yaw:look.yaw};
   for(const ch of scene.children)ch.visible=false;
   interiorGroup=buildInterior(id);scene.add(interiorGroup);
-  interior=id;player.x=0;player.z=3.5;look.yaw=0;
+  interior=id;player.x=0;player.z=4.2;look.yaw=Math.PI;
   scene.userData.bounds=8.5;applyDayTime();
   return true;
  },
