@@ -1,0 +1,194 @@
+// محاكي الحياة الواقعية - 3D city module (Three.js, free/CC0 procedural assets)
+let THREE=null, renderer=null, scene=null, camera=null, raf=0, active=false, built=false;
+let buildings=[], palms=[], lamps=[], keys={}, joy={x:0,y:0,on:false}, look={yaw:0,pitch:0,drag:false,lx:0,ly:0};
+let player={x:0,z:8}, quality='med', container=null, lastT=0;
+
+const Q={
+ low :{pr:0.7, shadow:false, blocks:5,  aa:false, lamps:false, fog:70},
+ med :{pr:1.2, shadow:true,  blocks:7,  aa:true,  lamps:false, fog:95},
+ high:{pr:Math.min(devicePixelRatio||1,2), shadow:true, blocks:9, aa:true, lamps:true, fog:120},
+};
+
+async function loadThree(){
+ if(THREE)return;
+ const name=window.THREE_SRC||'https://unpkg.com/three@0.160.0/build/three.module.js';
+ THREE=await import(name);
+}
+
+function facadeTexture(w,h,base,lit){
+ const c=document.createElement('canvas');c.width=64;c.height=128;
+ const g=c.getContext('2d');
+ g.fillStyle=base;g.fillRect(0,0,64,128);
+ for(let y=8;y<120;y+=14)for(let x=6;x<56;x+=12){
+  g.fillStyle=Math.random()<lit?'#ffd98a':'#1c2733';
+  g.fillRect(x,y,7,9);
+ }
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
+}
+
+function buildCity(){
+ const q=Q[quality];
+ const city=new THREE.Group();
+ const B=q.blocks, pitch=26, half=B*pitch/2;
+ const bases=['#c8b299','#b7a189','#d6c2a5','#a99e8f','#bfae9c','#cbb79b'];
+ for(let i=0;i<B;i++)for(let j=0;j<B;j++){
+  if((i+j)%3===2){ // block with palms instead of a building
+   const p=makePalm();p.position.set(-half+i*pitch+8,0,-half+j*pitch+8);city.add(p);palms.push(p);continue;
+  }
+  const w=10+Math.random()*8, d=10+Math.random()*8, h=12+Math.random()*(quality==='high'?46:30);
+  const tex=facadeTexture(w,h,bases[(i*7+j)%bases.length],.42);
+  const mat=new THREE.MeshStandardMaterial({map:tex,roughness:.92,metalness:.02});
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+  m.position.set(-half+i*pitch,h/2,-half+j*pitch);
+  m.castShadow=q.shadow;m.receiveShadow=q.shadow;
+  city.add(m);buildings.push(m);
+  if(q.lamps&&(i+j)%2===0){const l=makeLamp();l.position.set(-half+i*pitch+13,0,-half+j*pitch+13);city.add(l);lamps.push(l)}
+ }
+ // ground
+ const gTex=(()=>{const c=document.createElement('canvas');c.width=256;c.height=256;const g=c.getContext('2d');
+  g.fillStyle='#8d8578';g.fillRect(0,0,256,256);
+  g.fillStyle='#3a3f44';g.fillRect(0,100,256,56); // road
+  g.fillStyle='#d8cfb9';for(let x=8;x<256;x+=32)g.fillRect(x,124,16,4); // lane marks
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(B,B);t.colorSpace=THREE.SRGBColorSpace;return t})();
+ const ground=new THREE.Mesh(new THREE.PlaneGeometry(B*pitch+80,B*pitch+80),new THREE.MeshStandardMaterial({map:gTex,roughness:1}));
+ ground.rotation.x=-Math.PI/2;ground.receiveShadow=q.shadow;city.add(ground);
+ // Nile on the east side
+ const water=new THREE.Mesh(new THREE.PlaneGeometry(300,B*pitch+300),new THREE.MeshStandardMaterial({color:0x1d5f7a,roughness:.25,metalness:.35}));
+ water.rotation.x=-Math.PI/2;water.position.set(half+180,0.05,0);city.add(water);
+ city.userData.bounds=half+40;
+ return city;
+}
+
+function makePalm(){
+ const g=new THREE.Group();
+ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.25,.4,5,6),new THREE.MeshStandardMaterial({color:0x7a5a3a,roughness:1}));
+ trunk.position.y=2.5;g.add(trunk);
+ for(let i=0;i<5;i++){
+  const leaf=new THREE.Mesh(new THREE.ConeGeometry(.7,3.4,5),new THREE.MeshStandardMaterial({color:0x2e7d43,roughness:.9}));
+  leaf.position.y=5.2;leaf.rotation.z=1.1;leaf.rotation.y=i/5*Math.PI*2;
+  leaf.translateX(1.1);g.add(leaf);
+ }
+ return g;
+}
+
+function makeLamp(){
+ const g=new THREE.Group();
+ const pole=new THREE.Mesh(new THREE.CylinderGeometry(.12,.16,5.5,6),new THREE.MeshStandardMaterial({color:0x333940}));
+ pole.position.y=2.75;g.add(pole);
+ const bulb=new THREE.Mesh(new THREE.SphereGeometry(.35,8,8),new THREE.MeshStandardMaterial({color:0xffe6a8,emissive:0xffca66,emissiveIntensity:1.4}));
+ bulb.position.y=5.6;g.add(bulb);
+ const pl=new THREE.PointLight(0xffd28a,.8,22);pl.position.y=5.6;g.add(pl);
+ return g;
+}
+
+function setupScene(){
+ const q=Q[quality];
+ scene=new THREE.Scene();
+ scene.background=new THREE.Color(0xf2b56b); // Cairo dusk
+ scene.fog=new THREE.Fog(0xf2b56b,30,q.fog+60);
+ camera=new THREE.PerspectiveCamera(68,1,0.1,600);
+ const hemi=new THREE.HemisphereLight(0xffe3b3,0x5a4a3a,.75);scene.add(hemi);
+ const sun=new THREE.DirectionalLight(0xffd9a0,1.6);
+ sun.position.set(-60,50,30);
+ if(q.shadow){sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-90;sun.shadow.camera.right=90;sun.shadow.camera.top=90;sun.shadow.camera.bottom=-90}
+ scene.add(sun);
+ const city=buildCity();scene.add(city);
+ scene.userData.bounds=city.userData.bounds;
+}
+
+function makeRenderer(){
+ const q=Q[quality];
+ if(renderer){renderer.dispose();container.querySelector('canvas')?.remove()}
+ renderer=new THREE.WebGLRenderer({antialias:q.aa,powerPreference:'high-performance'});
+ renderer.setPixelRatio(q.pr);
+ renderer.shadowMap.enabled=q.shadow;
+ renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+ renderer.domElement.style.cssText='position:absolute;inset:0;width:100%;height:100%;touch-action:none';
+ container.appendChild(renderer.domElement);
+ bindInput(renderer.domElement);
+ resize();
+}
+
+let inputBound=false;
+function bindInput(cv){
+ if(inputBound)return;inputBound=true;
+ cv.addEventListener('pointerdown',e=>{if(e.target===cv){look.drag=true;look.lx=e.clientX;look.ly=e.clientY}});
+ addEventListener('pointermove',e=>{if(!look.drag)return;
+  look.yaw-=(e.clientX-look.lx)*.005;look.pitch=Math.max(-1.2,Math.min(1.2,look.pitch-(e.clientY-look.ly)*.004));
+  look.lx=e.clientX;look.ly=e.clientY});
+ addEventListener('pointerup',()=>look.drag=false);
+ const joyEl=document.getElementById('joy'),stick=document.getElementById('joyStick');
+ if(joyEl){
+  joyEl.addEventListener('pointerdown',e=>{joy.on=true;joyMove(e,joyEl,stick);e.preventDefault()});
+  addEventListener('pointermove',e=>{if(joy.on)joyMove(e,joyEl,stick)});
+  addEventListener('pointerup',()=>{joy.on=false;joy.x=0;joy.y=0;if(stick)stick.style.transform='translate(0px,0px)'});
+ }
+ addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);
+ addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+}
+function joyMove(e,el,stick){
+ const r=el.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+ let dx=(e.clientX-cx)/(r.width/2),dy=(e.clientY-cy)/(r.height/2);
+ const m=Math.hypot(dx,dy);if(m>1){dx/=m;dy/=m}
+ joy.x=dx;joy.y=dy;
+ if(stick)stick.style.transform=`translate(${dx*32}px,${dy*32}px)`;
+}
+
+function resize(){
+ if(!renderer||!container)return;
+ const w=container.clientWidth,h=container.clientHeight;
+ renderer.setSize(w,h,false);
+ if(camera){camera.aspect=w/h;camera.updateProjectionMatrix()}
+}
+
+function loop(t){
+ if(!active){raf=0;return}
+ raf=requestAnimationFrame(loop);
+ const dt=Math.min(.05,(t-lastT)/1000||0);lastT=t;
+ const sp=(keys['shift']?10:5.5)*dt;
+ let fwd=(keys['w']||keys['arrowup']?1:0)-(keys['s']||keys['arrowdown']?1:0)-joy.y;
+ let str=(keys['d']||keys['arrowright']?1:0)-(keys['a']||keys['arrowleft']?1:0)+joy.x;
+ const ln=Math.hypot(fwd,str);if(ln>1){fwd/=ln;str/=ln}
+ const mx=Math.sin(look.yaw)*fwd+Math.cos(look.yaw)*str;
+ const mz=Math.cos(look.yaw)*fwd-Math.sin(look.yaw)*str;
+ const b=scene.userData.bounds;
+ player.x=Math.max(-b,Math.min(b,player.x+mx*sp));
+ player.z=Math.max(-b,Math.min(b,player.z+mz*sp));
+ camera.position.set(player.x,1.7,player.z);
+ camera.rotation.set(0,0,0);camera.rotation.order='YXZ';
+ camera.rotation.y=look.yaw+Math.PI;camera.rotation.x=look.pitch;
+ renderer.render(scene,camera);
+}
+
+window.CITY3D={
+ async boot(el,q){
+  container=el;quality=q||'med';
+  try{
+   await loadThree();
+   setupScene();makeRenderer();built=true;
+   this.setActive(true);
+  }catch(err){
+   el.innerHTML='<div style="padding:20px;color:#6b6567;font-size:13px">متعذّر تحميل المدينة ثلاثية الأبعاد (محتاج إنترنت أول مرة). باقي اللعبة شغال عادي من التبويبات.</div>';
+  }
+ },
+ setActive(v){
+  active=v&&built;
+  if(active&&!raf){lastT=performance.now();raf=requestAnimationFrame(loop)}
+  if(!active&&raf){cancelAnimationFrame(raf);raf=0}
+ },
+ setQuality(q){
+  quality=q;if(!built)return;
+  const keep={x:player.x,z:player.z,yaw:look.yaw};
+  setupScene();makeRenderer();
+  player.x=keep.x;player.z=keep.z;look.yaw=keep.yaw;
+ },
+ resize,
+};
+
+// auto-boot when the module is ready (module scripts execute after the classic game script)
+(function autoBoot(){
+ const el=document.getElementById('city3d');
+ if(el){let q='med';try{q=(JSON.parse(localStorage.getItem('lifesim1')||'{}').quality)||'med'}catch(e){}
+  window.CITY3D.boot(el,q);
+ }
+})();
