@@ -292,7 +292,7 @@ window.CITY3D_ON_NEAR=p=>{
  const key=p?p.id+(p.id==='home2'?(S.home2?1:0):p.id==='car'?(S.car?1:0):''):'';if(key===lastPoiBtn)return;lastPoiBtn=key;nearPoi=p;
  const b=document.getElementById('poi-btn');if(!b)return;
  b.style.display=p?'block':'none';
- if(p)b.textContent=(p.id==='__exit'?'🚪 اخرج للشارع':p.id==='__desk'?'🖥️ ابدأ الوردية':p.id==='__bed'?'🛏️ نام وابدأ يوم جديد':p.id==='__barista'?'☕ اطلب قهوة (٥ ج)':p.id==='food'?`🍲 كشري ${kosharyPrice()}ج (+طاقة)`:p.id==='home2'&&!S.home2?'🏡 اشتري شقة الراحة (٨٠٠ ج)':p.id==='car'&&!S.car?'🚗 اشتري عربية مستعملة (١٥٠٠ ج)':p.id==='car'?'🚗 معرض العربيات':'🚪 ادخل: '+p.label);
+ if(p)b.textContent=(p.id==='__exit'?'🚪 اخرج للشارع':p.id==='__desk'?'🖥️ ابدأ الوردية':p.id==='__bed'?'🛏️ نام وابدأ يوم جديد':p.id==='__barista'?'☕ اطلب قهوة (٥ ج)':p.id==='__shop'?'👕 جرب هدوم جديدة (٢٥ ج)':p.id==='food'?`🍲 كشري ${kosharyPrice()}ج (+طاقة)`:p.id==='home2'&&!S.home2?'🏡 اشتري شقة الراحة (٨٠٠ ج)':p.id==='car'&&!S.car?'🚗 اشتري عربية مستعملة (١٥٠٠ ج)':p.id==='car'?'🚗 معرض العربيات':'🚪 ادخل: '+p.label);
 };
 let inside=false;
 function enterPoi(){
@@ -306,6 +306,7 @@ function enterPoi(){
   S.cash-=5;S.energy++;log('شربت قهوة في قهوة النصر ☕ (+1 طاقة)');
   toast(Math.random()<.5?'قهوتك جاهزة يا باشا ☕ (+1 طاقة)':'أحلى قهوة سادة! ☕ (+1 طاقة)');
   save();hud();refreshCityHud();return}
+ if(nearPoi.id==='__shop'){buyOutfit();return}
  if(nearPoi.id==='car'&&!S.car){buyCar();return}
  if(nearPoi.id==='car'&&S.car){toast('عربيتك ركنة جنب المعرض 🚗 — دوس زرار السواقة وانت واقف جنبها');return}
  if(nearPoi.id==='home2'&&!S.home2){buyHome2();return}
@@ -469,6 +470,16 @@ function buyCar(){
  log('اشتريت عربية مستعملة! 🚗🎉');toast('مبروك! بقى عندك عربية 🚗 — ركنة جنب المعرض');
  if(window.CITY3D&&CITY3D.drive&&CITY3D.drive.spawnOwnCar)CITY3D.drive.spawnOwnCar();
  save();hud();refreshCityHud();lastPoiBtn='X';
+}
+const OUTFITS=[0xc0392b,0x2980b9,0x27ae60,0x8e44ad,0xd35400,0x16a085];
+function buyOutfit(){
+ if(S.cash<25){toast('معاكش ٢٥ ج للهدوم 👕');return}
+ S.cash-=25;
+ const cur=OUTFITS.indexOf(S.outfit);
+ S.outfit=OUTFITS[(cur+1)%OUTFITS.length];
+ if(window.CITY3D&&CITY3D.outfit)CITY3D.outfit(S.outfit);
+ log('اشتريت هدوم جديدة من محل الهدوم 👕');toast('لبس طازة! 👕 لونك اتغير — بصّ تحت وانت ماشي أو وانت سايق');
+ save();hud();refreshCityHud();
 }
 function sleepNight(){
  newDay();
