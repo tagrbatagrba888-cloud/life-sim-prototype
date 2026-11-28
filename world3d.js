@@ -94,6 +94,7 @@ const POIS=[
  {id:'home2',label:'🏡 شقة الراحة',x:-60,z:60,color:0x14b8a6},
  {id:'car',label:'🚗 معرض العربيات',x:60,z:-40,color:0xe11d48},
  {id:'cafe',label:'☕ قهوة النصر',x:-64,z:-6,color:0xb45309},
+ {id:'clothes',label:'👕 محل الهدوم',x:64,z:20,color:0xdb2777},
 ];
 function makeLabel(txt){
  const cv=document.createElement('canvas');cv.width=256;cv.height=64;const g=cv.getContext('2d');
@@ -165,7 +166,7 @@ function buildPois(){
   g.position.set(p.x,0,p.z);scene.add(g);
  }
 }
-let npcs=[], cars=[], remote={}, riding=null, driving=null, dSpeed=0, fareT=0, fareSum=0, ownCar=null;
+let npcs=[], cars=[], remote={}, riding=null, driving=null, dSpeed=0, fareT=0, fareSum=0, ownCar=null, selfBody=null;
 let bubble=null, bubbleNpc=null, bubbleUntil=0, bubbleT=0;
 let raining=false, rainPts=null, rainRoll=0;
 const NPC_LINES=['صباح الفل! 🌸','الزحمة مش طبيعية النهاردة','رايح الشغل 🏃','إيه الأخبار يا باشا؟','الكشري هنا جامد 🍲','يلا بينا 🚶','الجو جميل النهاردة ☀️','مستني الميكروباص 🚌'];
@@ -181,6 +182,7 @@ const INTERIORS={
  stock:{name:'📈 البورصة',carpet:0x3c4654,wall:0xc8ccd4,props:[['screen',0,-6],['desk',-4,-2],['desk',4,-2],['plant',8,-6]]},
  food:{name:'🍲 عربة الكشري',carpet:0x74552f,wall:0xe8dcc8,props:[['counter',0,-3],['table',-5,0],['table',5,0],['plant',8,-6]]},
  cafe:{name:'☕ قهوة النصر',carpet:0x6b4a2f,wall:0xe8d9be,props:[['counter',0,-4],['table',-4,0],['table',4,0],['sofa',6,3],['plant',-8,-6]]},
+ clothes:{name:'👕 محل الهدوم',carpet:0x7c5a74,wall:0xe9dfe6,props:[['shelf',-6,-4],['shelf',6,-4],['counter',0,-4],['sofa',5,3],['plant',-8,-6]]},
 };
 function makeProp(kind,x,z){
  const g=new THREE.Group();
@@ -303,6 +305,9 @@ function setupScene(){
  scene.userData.bounds=city.userData.bounds;
  buildPois();
  spawnLife();
+ selfBody=makePerson();
+ if(typeof S!=='undefined'&&S.outfit)selfBody.children[1].material.color.set(S.outfit);
+ scene.add(selfBody);
  rainPts=makeRain();scene.add(rainPts);
  applyDayTime();
 }
@@ -411,6 +416,7 @@ function loop(t){
  }
  camera.position.set(player.x,1.7,player.z);
  if(driving)camera.position.set(player.x-Math.sin(look.yaw)*10,4.6,player.z-Math.cos(look.yaw)*10);
+ if(selfBody){selfBody.position.set(player.x,0,player.z);selfBody.rotation.y=look.yaw+Math.PI}
  let near=null;
  if(interior){
   const dx=player.x,dz=player.z-6.8;
@@ -418,6 +424,7 @@ function loop(t){
   else if(interior==='office'){const wx=player.x,wz=player.z+3;if(wx*wx+wz*wz<6)near={id:'__desk'}}
   else if(interior==='home'||interior==='home2'){const wx=player.x+5,wz=player.z+4;if(wx*wx+wz*wz<6)near={id:'__bed'}}
   else if(interior==='cafe'){const wx=player.x,wz=player.z+4;if(wx*wx+wz*wz<6)near={id:'__barista'}}
+  else if(interior==='clothes'){const wx=player.x,wz=player.z+4;if(wx*wx+wz*wz<6)near={id:'__shop'}}
  }else{
  for(const p of POIS){const dx=p.x-player.x,dz=p.z-player.z;if(dx*dx+dz*dz<49){near=p;break}}
  }
@@ -475,6 +482,7 @@ window.CITY3D={
  },
  time(v){ if(v==null)return dayTime; dayTime=v; applyDayTime(); },
  inside(){return interior},
+ outfit(hex){ if(selfBody)selfBody.children[1].material.color.set(hex) },
  _dbg(){return{bubbleT:+bubbleT.toFixed(1),bubble:!!bubble,nearN:npcs.filter(p=>p.visible&&(p.position.x-player.x)**2+(p.position.z-player.z)**2<324).length,drv:!!driving,spd:+dSpeed.toFixed(1),fare:fareSum}},
  rain(v){ if(v==null)return raining; rainRoll=v?76:0; },
  enter(id){
