@@ -45,6 +45,18 @@ nav button.on{color:var(--teal);font-weight:700}
 .job .p{color:var(--teal);font-weight:700;font-size:12.5px;margin-top:2px}
 input{width:100%;border:1.5px solid #ddd6d3;border-radius:10px;padding:11px;font-size:15px;font-family:inherit;margin-top:6px}
 canvas{width:100%;height:110px;background:#fff;border-radius:10px}
+.qbar{position:absolute;top:10px;right:10px;background:#ffffffdd;border-radius:20px;padding:5px 10px;font-size:12px;display:flex;gap:6px;align-items:center;z-index:5}
+.qbtn{border:1px solid #cfc8c4;background:#fff;border-radius:14px;padding:4px 10px;font-size:12px;font-family:inherit;color:var(--ink2)}
+.qbtn.on{background:var(--teal);color:#fff;border-color:var(--teal)}
+#joy{position:absolute;bottom:18px;right:18px;width:96px;height:96px;border-radius:50%;background:#ffffff55;border:2px solid #ffffffaa;z-index:5;touch-action:none}
+#joyStick{position:absolute;left:26px;top:26px;width:44px;height:44px;border-radius:50%;background:#ffffffdd;box-shadow:0 2px 6px #0004}
+.hint3d{position:absolute;bottom:18px;left:14px;max-width:46%;background:#00000066;color:#fff;font-size:11px;padding:6px 10px;border-radius:10px;z-index:5}
+#city3d{position:fixed;inset:0;z-index:8;background:#f2b56b}
+#poi-btn{position:absolute;bottom:132px;left:50%;transform:translateX(-50%);border:0;border-radius:24px;padding:13px 22px;font-size:16px;font-weight:700;font-family:inherit;background:var(--teal);color:#fff;box-shadow:0 4px 14px #0007;z-index:9;display:none}
+#fs-btn{position:absolute;top:48px;right:10px;background:#ffffffdd;border:0;border-radius:16px;padding:5px 10px;font-size:12px;font-family:inherit;z-index:9}
+#city-hud{position:absolute;top:10px;left:10px;background:#00000088;color:#fff;border-radius:20px;padding:5px 12px;font-size:13px;z-index:9;white-space:nowrap}
+#rot-hint{display:none;position:absolute;bottom:70px;left:50%;transform:translateX(-50%);background:#000000aa;color:#ffd97a;font-size:12px;padding:6px 12px;border-radius:12px;z-index:9;white-space:nowrap}
+@media (orientation:portrait){#rot-hint{display:block}}
 .toast{position:fixed;top:12px;right:50%;transform:translateX(50%);background:#251f21;color:#fff;padding:10px 18px;border-radius:24px;font-size:13px;z-index:20;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}
 .news{background:#fff8ec;border:1px solid #f0dfb8;border-radius:10px;padding:9px 12px;font-size:12.5px;margin-bottom:10px;line-height:1.6}
 .city{font-size:44px;text-align:center;padding:18px 0 4px;letter-spacing:4px}
@@ -91,7 +103,8 @@ const NEWS=[
  {t:'تباطؤ الطلب على الطاقة',sym:'PETRO',d:-.07},
 ];
 const DAY_MS=90000, EXPENSES=[['أكل',15],['سكن',25],['مواصلات',5]];
-let S=load()||{cash:200,bank:0,loan:0,day:1,xp:0,lvl:1,job:null,shifts:0,energy:4,hold:{},log:[],news:null,dayStart:Date.now()};
+let S=load()||{cash:200,bank:0,loan:0,day:1,xp:0,lvl:1,job:null,shifts:0,energy:4,hold:{},log:[],news:null,dayStart:Date.now(),quality:'med'};
+if(!S.quality)S.quality='med';
 function load(){try{return JSON.parse(localStorage.getItem('lifesim1'))}catch(e){return null}}
 function save(){localStorage.setItem('lifesim1',JSON.stringify(S))}
 function toast(m){const t=document.getElementById('toast');t.textContent=m;t.style.opacity=1;setTimeout(()=>t.style.opacity=0,2200)}
@@ -128,15 +141,31 @@ function work(){
  if(S.xp>=lvlXp(S.lvl)){S.lvl++;S.xp=0;log(`مبروك! وصلت لفل ${S.lvl} ومرتبك زاد 🎉`);toast(`لفل جديد! ${S.lvl} ⭐`)}
  save();render();
 }
-let tab='home';
-const TABS=[['home','🏠','بيتي'],['work','💼','الشغل'],['bank','🏦','البنك'],['stocks','📈','البورصة']];
+let tab='city';
+const TABS=[['city','🌆','المدينة'],['home','🏠','بيتي'],['work','💼','الشغل'],['bank','🏦','البنك'],['stocks','📈','البورصة']];
 function setTab(t){tab=t;render()}
 function renderNav(){document.getElementById('nav').innerHTML=TABS.map(([id,ic,l])=>`<button class="${tab===id?'on':''}" onclick="setTab('${id}')"><span class="ic">${ic}</span>${l}</button>`).join('')}
 function hud(){hCash.textContent=fmt(S.cash);hBank.textContent=fmt(S.bank);hDay.textContent=S.day;hLvl.textContent=S.lvl;renderNav()}
 function updateHudClock(){const left=Math.max(0,DAY_MS-(Date.now()-S.dayStart));const s=Math.ceil(left/1000);const el=document.getElementById('dayLeft');if(el)el.textContent=s}
 function render(){
  hud();
+ if(window.CITY3D)CITY3D.setActive(tab==='city');
  const m=document.getElementById('main');
+ if(tab==='city'){
+  m.innerHTML=`<div id="city3d">
+   <div id="city-hud">💵 ${fmt(S.cash)} · 🏦 ${fmt(S.bank)} · ⚡${S.energy} · يوم ${S.day}</div>
+   <div class="qbar">${[['low','منخفضة'],['med','وسط'],['high','عالية']].map(([q,l])=>`<button class="qbtn ${S.quality===q?'on':''}" onclick="setQ('${q}')">${l}</button>`).join('')}</div>
+   <button id="fs-btn" onclick="toggleFS()">⛶ ملء الشاشة</button>
+   <div id="joy"><div id="joyStick"></div></div>
+   <button id="poi-btn" onclick="enterPoi()"></button>
+   <div id="rot-hint">📱 لفّ التليفون بالعرض لتجربة أحسن</div>
+   <div class="hint3d">اسحب عشان تلفّ، والعصا للمشي 🚶 امشي لحد أي مكان مضيء وادخله</div>
+  </div>`;
+  let tries=0;const bootTry=()=>{const el=document.getElementById('city3d');if(!el)return;
+   if(window.CITY3D){CITY3D.boot(el,S.quality)}
+   else if(tries++<25)setTimeout(bootTry,200)};
+  requestAnimationFrame(bootTry);
+ }
  if(tab==='home'){
   m.innerHTML=`<div class="city">🌇 🏢 🏦 🕌 🏪</div>
   <div class="card"><h2>يومك</h2>
@@ -184,6 +213,27 @@ function render(){
  }
 }
 function drawChart(id,hist){const c=document.getElementById(id);if(!c)return;const x=c.getContext('2d');const w=c.width,h=c.height;x.clearRect(0,0,w,h);const mn=Math.min(...hist),mx=Math.max(...hist),rg=mx-mn||1;x.strokeStyle='#0f7b6c';x.lineWidth=2;x.beginPath();hist.forEach((p,i)=>{const px=i/(hist.length-1)*w,py=h-6-((p-mn)/rg)*(h-12);i?x.lineTo(px,py):x.moveTo(px,py)});x.stroke()}
+function setQ(q){S.quality=q;save();if(window.CITY3D)CITY3D.setQuality(q);render()}
+let nearPoi=null,lastPoiBtn='';
+window.CITY3D_ON_NEAR=p=>{
+ const key=p?p.id:'';if(key===lastPoiBtn)return;lastPoiBtn=key;nearPoi=p;
+ const b=document.getElementById('poi-btn');if(!b)return;
+ b.style.display=p?'block':'none';
+ if(p)b.textContent=(p.id==='food'?'🍲 كشري ١٥ج (+طاقة)':'🚪 ادخل: '+p.label);
+};
+function enterPoi(){
+ if(!nearPoi)return;
+ if(nearPoi.id==='office')setTab('work');
+ else if(nearPoi.id==='bank')setTab('bank');
+ else if(nearPoi.id==='stock')setTab('stocks');
+ else if(nearPoi.id==='home')setTab('home');
+ else if(nearPoi.id==='food'){
+  if(S.cash<15){toast('معاكش ١٥ ج للكشري 🥲');return}
+  if(S.energy>=4){toast('طاقتك مليانة أصلاً 😄');return}
+  S.cash-=15;S.energy++;log('كلت كشري من العربة (+1 طاقة)');toast('كشري! ⚡ +1');save();render();
+ }
+}
+function toggleFS(){const d=document;if(d.fullscreenElement){d.exitFullscreen()}else if(d.documentElement.requestFullscreen){d.documentElement.requestFullscreen().catch(()=>{})}}
 function pickJob(id){const j=JOBS.find(x=>x.id===id);if(j.need>S.lvl){toast(`محتاج لفل ${j.need} عشان الشغلانة دي`);return}S.job=id;log(`اشتغلت ${j.t}`);save();render()}
 function dep(){const a=+document.getElementById('amt').value;if(!a||a<=0)return toast('اكتب مبلغ صح');if(a>S.cash)return toast('معاكش الكاش ده');S.cash-=a;S.bank+=a;log(`إيداع بنكي ${fmt(a)}`);save();render()}
 function wd(){const a=+document.getElementById('amt').value;if(!a||a<=0)return toast('اكتب مبلغ صح');if(a>S.bank)return toast('مفيش الرصيد ده في البنك');S.bank-=a;S.cash+=a;log(`سحب من البنك ${fmt(a)}`);save();render()}
@@ -194,5 +244,6 @@ function sell(sym){const s=STOCKS.find(x=>x.sym===sym);if(!(S.hold[sym]>0))retur
 render();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
+<script type="module" src="world3d.js"></script>
 </body>
 </html>
