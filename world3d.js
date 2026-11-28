@@ -421,6 +421,7 @@ window.CITY3D={
  },
  resize,
  pos(){return {x:player.x,z:player.z,yaw:look.yaw}},
+ snap(){ if(!renderer)return null; renderer.render(scene,camera); return renderer.domElement.toDataURL('image/jpeg',0.72) },
  peers:{
   set(id,d){ if(!scene)return; let r=remote[id];
    if(!r){r=makeAvatar(d.name);remote[id]=r;scene.add(r)}
