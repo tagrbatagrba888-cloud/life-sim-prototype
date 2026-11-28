@@ -387,7 +387,7 @@ function mpStart(){ if(typeof Peer==='undefined'||peer)return; trySlot(0) }
 setInterval(mpSend,250);
 render();
 if(!S.char)showCharSelect();
-mpStart();
+let _mpt=0;const _mpi=setInterval(()=>{ if(typeof Peer!=='undefined'){mpStart();clearInterval(_mpi)} else if(++_mpt>30)clearInterval(_mpi) },500);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
