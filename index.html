@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e3a34">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>محاكي الحياة الواقعية</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-512.png">
+<style>
+:root{--bg:#0e3a34;--card:#ffffff;--ink:#251f21;--ink2:#6b6567;--teal:#0f7b6c;--gold:#e8a33d;--red:#d9344a;--sand:#f4efec}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:"Segoe UI",Tahoma,Arial,sans-serif;background:linear-gradient(180deg,#0e3a34,#155e50 60%,#1d7a63);min-height:100vh;color:var(--ink);display:flex;justify-content:center}
+#app{width:100%;max-width:480px;min-height:100vh;background:var(--sand);display:flex;flex-direction:column;box-shadow:0 0 40px #0006}
+header{background:var(--bg);color:#fff;padding:14px 16px 10px;position:sticky;top:0;z-index:5}
+header h1{font-size:17px;font-weight:700}
+.hud{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.hud .pill{background:#ffffff22;border-radius:20px;padding:5px 12px;font-size:13px;font-weight:600}
+.hud .pill small{opacity:.75;font-weight:400;margin-inline-start:4px}
+main{flex:1;overflow-y:auto;padding:14px 14px 90px}
+nav{position:fixed;bottom:0;width:100%;max-width:480px;background:#fff;border-top:1px solid #e5e0dd;display:flex;z-index:6}
+nav button{flex:1;border:0;background:none;padding:9px 0 12px;font-size:11.5px;color:var(--ink2);font-family:inherit;display:flex;flex-direction:column;align-items:center;gap:3px}
+nav button .ic{font-size:20px}
+nav button.on{color:var(--teal);font-weight:700}
+.card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 4px #0001}
+.card h2{font-size:15px;margin-bottom:8px}
+.muted{color:var(--ink2);font-size:12.5px;line-height:1.7}
+.big{font-size:26px;font-weight:800}
+.btn{display:block;width:100%;border:0;border-radius:12px;padding:13px;font-size:15px;font-weight:700;font-family:inherit;background:var(--teal);color:#fff;margin-top:8px}
+.btn:disabled{background:#c9c4c2;color:#8d8785}
+.btn.ghost{background:#fff;color:var(--teal);border:1.5px solid var(--teal)}
+.btn.warn{background:var(--gold);color:#3d2c00}
+.row{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid #eee9e6;font-size:13.5px}
+.row:last-child{border-bottom:0}
+.row b{font-weight:700}
+.up{color:var(--teal);font-weight:700}.down{color:var(--red);font-weight:700}
+.bar{height:8px;background:#eee6e2;border-radius:6px;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:var(--gold);border-radius:6px}
+.jobs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.job{border:1.5px solid #e8e2df;border-radius:12px;padding:10px;text-align:center;background:#fff}
+.job.sel{border-color:var(--teal);background:#eef6f3}
+.job .t{font-weight:700;font-size:13.5px}
+.job .p{color:var(--teal);font-weight:700;font-size:12.5px;margin-top:2px}
+input{width:100%;border:1.5px solid #ddd6d3;border-radius:10px;padding:11px;font-size:15px;font-family:inherit;margin-top:6px}
+canvas{width:100%;height:110px;background:#fff;border-radius:10px}
+.toast{position:fixed;top:12px;right:50%;transform:translateX(50%);background:#251f21;color:#fff;padding:10px 18px;border-radius:24px;font-size:13px;z-index:20;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}
+.news{background:#fff8ec;border:1px solid #f0dfb8;border-radius:10px;padding:9px 12px;font-size:12.5px;margin-bottom:10px;line-height:1.6}
+.city{font-size:44px;text-align:center;padding:18px 0 4px;letter-spacing:4px}
+.log{max-height:150px;overflow-y:auto;font-size:12px;color:var(--ink2)}
+.log div{padding:3px 0;border-bottom:1px dashed #eee}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+<h1>🏙️ محاكي الحياة الواقعية <span class="muted" style="color:#ffffff88;font-size:11px">نسخة تجريبية ١</span></h1>
+<div class="hud">
+<span class="pill">💵 <span id="hCash">0</span><small>كاش</small></span>
+<span class="pill">🏦 <span id="hBank">0</span><small>بنك</small></span>
+<span class="pill">📅 يوم <span id="hDay">1</span></span>
+<span class="pill">⭐ لفل <span id="hLvl">1</span></span>
+</div>
+</header>
+<main id="main"></main>
+<nav id="nav"></nav>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+'use strict';
+const fmt=n=>Math.round(n).toLocaleString('en-US')+' ج';
+const JOBS=[
+ {id:'worker',t:'عامل 👷',pay:40,need:1},
+ {id:'driver',t:'سواق 🚗',pay:60,need:2},
+ {id:'clerk',t:'موظف 🗂️',pay:85,need:3},
+ {id:'sales',t:'مبيعات 🤝',pay:120,need:4},
+];
+const STOCKS=[
+ {sym:'NILE',name:'أسمنت النيل',p:100,vol:.02,hist:[]},
+ {sym:'GOLD',name:'ذهب 🪙',p:250,vol:.03,hist:[]},
+ {sym:'PETRO',name:'بتروجيت',p:60,vol:.04,hist:[]},
+];
+const NEWS=[
+ {t:'الحكومة تعلن مشروعات إسكان جديدة 🏗️',sym:'NILE',d:+.08},
+ {t:'موجة حر تضرب المحاصيل الزراعية 🌾',sym:null,d:0},
+ {t:'سعر الذهب العالمي يقفز ✨',sym:'GOLD',d:+.10},
+ {t:'قلق في الأسواق العالمية 📉',sym:null,d:-.05},
+ {t:'اكتشاف بئر بترول جديد ⛽',sym:'PETRO',d:+.12},
+ {t:'شركة أسمنت النيل تحقق أرباحًا قوية',sym:'NILE',d:+.05},
+ {t:'تباطؤ الطلب على الطاقة',sym:'PETRO',d:-.07},
+];
+const DAY_MS=90000, EXPENSES=[['أكل',15],['سكن',25],['مواصلات',5]];
+let S=load()||{cash:200,bank:0,loan:0,day:1,xp:0,lvl:1,job:null,shifts:0,energy:4,hold:{},log:[],news:null,dayStart:Date.now()};
+function load(){try{return JSON.parse(localStorage.getItem('lifesim1'))}catch(e){return null}}
+function save(){localStorage.setItem('lifesim1',JSON.stringify(S))}
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.style.opacity=1;setTimeout(()=>t.style.opacity=0,2200)}
+function log(m){S.log.unshift(`يوم ${S.day}: ${m}`);S.log=S.log.slice(0,40)}
+function lvlXp(l){return l*100}
+function jobPay(){const j=JOBS.find(j=>j.id===S.job);return j?Math.round(j.pay*(1+(S.lvl-1)*.12)):0}
+STOCKS.forEach(s=>{if(!s.hist.length){let p=s.p;for(let i=0;i<30;i++){p*=1+(Math.random()-.5)*s.vol;s.hist.push(p)}s.p=p}});
+function tickStocks(){STOCKS.forEach(s=>{s.p=Math.max(2,s.p*(1+(Math.random()-.495)*s.vol));s.hist.push(s.p);if(s.hist.length>60)s.hist.shift()})}
+setInterval(()=>{tickStocks();if(tab==='stocks')render();},2500);
+setInterval(()=>{if(Date.now()-S.dayStart>=DAY_MS)newDay();updateHudClock();},1000);
+function newDay(){
+ S.day++;S.dayStart=Date.now();S.energy=4;S.shifts=0;
+ let ex=EXPENSES.reduce((a,e)=>a+e[1],0);
+ payFrom(ex,'مصاريف يومية (أكل وسكن ومواصلات)');
+ if(S.loan>0){S.loan=Math.round(S.loan*1.015); if(S.day%3===0){const inst=Math.min(S.loan,50); if(S.cash>=inst){S.cash-=inst;S.loan-=inst;log(`سداد قسط قرض ${fmt(inst)}`)}else{S.loan=Math.round(S.loan*1.1);log('تأخرت في قسط القرض! فايدة إضافية')}}}
+ if(S.bank>0){const iv=Math.round(S.bank*0.002);S.bank+=iv;if(iv>0)log(`فايدة على الوديعة ${fmt(iv)}`)}
+ if(Math.random()<.7){const n=NEWS[Math.floor(Math.random()*NEWS.length)];S.news=n.t;if(n.sym){const st=STOCKS.find(s=>s.sym===n.sym);st.p=Math.max(2,st.p*(1+n.d));st.hist.push(st.p)}else if(n.d){STOCKS.forEach(s=>{s.p=Math.max(2,s.p*(1+n.d));s.hist.push(s.p)})}}
+ log(`صُرفت مصاريف اليوم ${fmt(ex)}`);
+ save();render();
+}
+function payFrom(amount,label){
+ let left=amount;
+ const fromCash=Math.min(S.cash,left);S.cash-=fromCash;left-=fromCash;
+ if(left>0){const fromBank=Math.min(S.bank,left);S.bank-=fromBank;left-=fromBank;}
+ if(left>0){S.loan+=Math.round(left*1.2);log(`معاكش فلوس ${label}! البنك اضطر يقرضك ${fmt(Math.round(left*1.2))} بفايدة`)}
+}
+function work(){
+ const j=JOBS.find(j=>j.id===S.job);
+ if(!j){toast('اختار شغلانة الأول');return}
+ if(S.energy<=0){toast('طاقتك خلصت.. استنى بكرة');return}
+ S.energy--;S.shifts++;
+ const pay=jobPay();S.cash+=pay;S.xp+=25;
+ log(`اشتغلت شيفت ${j.t} وقبضت ${fmt(pay)}`);
+ if(S.xp>=lvlXp(S.lvl)){S.lvl++;S.xp=0;log(`مبروك! وصلت لفل ${S.lvl} ومرتبك زاد 🎉`);toast(`لفل جديد! ${S.lvl} ⭐`)}
+ save();render();
+}
+let tab='home';
+const TABS=[['home','🏠','بيتي'],['work','💼','الشغل'],['bank','🏦','البنك'],['stocks','📈','البورصة']];
+function setTab(t){tab=t;render()}
+function renderNav(){document.getElementById('nav').innerHTML=TABS.map(([id,ic,l])=>`<button class="${tab===id?'on':''}" onclick="setTab('${id}')"><span class="ic">${ic}</span>${l}</button>`).join('')}
+function hud(){hCash.textContent=fmt(S.cash);hBank.textContent=fmt(S.bank);hDay.textContent=S.day;hLvl.textContent=S.lvl;renderNav()}
+function updateHudClock(){const left=Math.max(0,DAY_MS-(Date.now()-S.dayStart));const s=Math.ceil(left/1000);const el=document.getElementById('dayLeft');if(el)el.textContent=s}
+function render(){
+ hud();
+ const m=document.getElementById('main');
+ if(tab==='home'){
+  m.innerHTML=`<div class="city">🌇 🏢 🏦 🕌 🏪</div>
+  <div class="card"><h2>يومك</h2>
+   <div class="muted">اليوم بيعدي في <b id="dayLeft">--</b> ثانية. كل يوم عليك مصاريف: ${EXPENSES.map(e=>e[0]+' '+e[1]+' ج').join('، ')}.</div>
+   <div class="row"><span>⚡ طاقة الشغل</span><b>${S.energy} / 4 شيفتات</b></div>
+   <div class="row"><span>⭐ خبرة</span><b>${S.xp} / ${lvlXp(S.lvl)}</b></div>
+   <div class="bar"><i style="width:${Math.min(100,S.xp/lvlXp(S.lvl)*100)}%"></i></div>
+  </div>
+  ${S.news?`<div class="news">📰 ${S.news}</div>`:''}
+  <div class="card"><h2>📒 آخر الأحداث</h2><div class="log">${S.log.slice(0,12).map(l=>`<div>${l}</div>`).join('')||'<div>لسه مفيش حاجة.. روح اشتغل!</div>'}</div></div>`;
+ }
+ if(tab==='work'){
+  const j=JOBS.find(j=>j.id===S.job);
+  m.innerHTML=`<div class="card"><h2>💼 الشغل</h2>
+  ${j?`<div class="muted">شغلك الحالي: <b>${j.t}</b> — الشيفت بـ <b class="up">${fmt(jobPay())}</b> (بيزيد ١٢٪ مع كل لفل)</div>`:'<div class="muted">لسه من غير شغل. اختار شغلانة تناسب لفلك:</div>'}
+  <div class="jobs">${JOBS.map(x=>`<div class="job ${S.job===x.id?'sel':''}" onclick="pickJob('${x.id}')"><div class="t">${x.t}</div><div class="p">${fmt(Math.round(x.pay*(1+(S.lvl-1)*.12)))} / شيفت</div><div class="muted">${x.need>S.lvl?'🔒 محتاج لفل '+x.need:'متاح'}</div></div>`).join('')}</div>
+  <button class="btn" onclick="work()" ${!j||S.energy<=0?'disabled':''}>🧱 اشتغل شيفت (${S.energy} طاقة)</button>
+  <div class="muted" style="margin-top:8px">الفلوس هنا بتتجمع بالشغل بس. الشيفت بيديك ٢٥ نقطة خبرة.</div></div>`;
+ }
+ if(tab==='bank'){
+  m.innerHTML=`<div class="card"><h2>🏦 حسابك البنكي</h2>
+   <div class="big">${fmt(S.bank)}</div>
+   <div class="muted">الفلوس في البنك بتكسب فايدة كل يوم، ومحدش يقدر يمسها لو ضاع منك الكاش.</div>
+   <input id="amt" type="number" inputmode="numeric" placeholder="المبلغ بالجنيه">
+   <button class="btn" onclick="dep()">⬇️ إيداع</button>
+   <button class="btn ghost" onclick="wd()">⬆️ سحب</button></div>
+  <div class="card"><h2>💳 القروض</h2>
+   <div class="row"><span>قرضك الحالي</span><b class="${S.loan>0?'down':''}">${fmt(S.loan)}</b></div>
+   <div class="muted">القرض بفايدة يومية بسيطة، وسداد قسط كل ٣ أيام. التأخير بيزود الفايدة.</div>
+   <button class="btn warn" onclick="borrow()" ${S.loan>800?'disabled':''}>خد قرض ٣٠٠ ج</button>
+   ${S.loan>0?'<button class="btn ghost" onclick="repay()">سدد ١٠٠ ج من الكاش</button>':''}</div>
+  <div class="card"><h2>🧾 كشف حساب</h2><div class="log">${S.log.slice(0,15).map(l=>`<div>${l}</div>`).join('')||'<div>مفيش حركات لسه</div>'}</div></div>`;
+ }
+ if(tab==='stocks'){
+  const portVal=STOCKS.reduce((a,s)=>a+(S.hold[s.sym]||0)*s.p,0);
+  m.innerHTML=`${S.news?`<div class="news">📰 ${S.news}</div>`:''}
+  <div class="card"><h2>📈 البورصة</h2><div class="muted">أسعار حية بتتحرك كل ثانيتين. اشتري بكاشك، وبيع لما السعر يطلع. قيمة محفظتك: <b>${fmt(portVal)}</b></div></div>
+  ${STOCKS.map(s=>{const ch=(s.p-s.hist[s.hist.length-2])/s.hist[s.hist.length-2]*100;return `<div class="card">
+   <div class="row"><span><b>${s.name}</b> <span class="muted">${s.sym}</span></span><span class="${ch>=0?'up':'down'}">${s.p.toFixed(1)} ج ${ch>=0?'▲':'▼'} ${Math.abs(ch).toFixed(1)}٪</span></div>
+   <canvas id="cv-${s.sym}" width="440" height="110"></canvas>
+   <div class="row"><span>عندك</span><b>${S.hold[s.sym]||0} سهم</b></div>
+   <div style="display:flex;gap:8px"><button class="btn" style="flex:1" onclick="buy('${s.sym}')">شراء سهم</button><button class="btn ghost" style="flex:1" onclick="sell('${s.sym}')" ${(S.hold[s.sym]||0)<=0?'disabled':''}>بيع سهم</button></div>
+  </div>`}).join('')}`;
+  STOCKS.forEach(s=>drawChart('cv-'+s.sym,s.hist));
+ }
+}
+function drawChart(id,hist){const c=document.getElementById(id);if(!c)return;const x=c.getContext('2d');const w=c.width,h=c.height;x.clearRect(0,0,w,h);const mn=Math.min(...hist),mx=Math.max(...hist),rg=mx-mn||1;x.strokeStyle='#0f7b6c';x.lineWidth=2;x.beginPath();hist.forEach((p,i)=>{const px=i/(hist.length-1)*w,py=h-6-((p-mn)/rg)*(h-12);i?x.lineTo(px,py):x.moveTo(px,py)});x.stroke()}
+function pickJob(id){const j=JOBS.find(x=>x.id===id);if(j.need>S.lvl){toast(`محتاج لفل ${j.need} عشان الشغلانة دي`);return}S.job=id;log(`اشتغلت ${j.t}`);save();render()}
+function dep(){const a=+document.getElementById('amt').value;if(!a||a<=0)return toast('اكتب مبلغ صح');if(a>S.cash)return toast('معاكش الكاش ده');S.cash-=a;S.bank+=a;log(`إيداع بنكي ${fmt(a)}`);save();render()}
+function wd(){const a=+document.getElementById('amt').value;if(!a||a<=0)return toast('اكتب مبلغ صح');if(a>S.bank)return toast('مفيش الرصيد ده في البنك');S.bank-=a;S.cash+=a;log(`سحب من البنك ${fmt(a)}`);save();render()}
+function borrow(){S.loan+=300;S.cash+=300;log('خدت قرض ٣٠٠ ج من البنك');save();render()}
+function repay(){if(S.cash<100)return toast('معاكش ١٠٠ ج كاش');S.cash-=100;S.loan=Math.max(0,S.loan-100);log('سددت ١٠٠ ج من القرض');save();render()}
+function buy(sym){const s=STOCKS.find(x=>x.sym===sym);const cost=Math.ceil(s.p);if(S.cash<cost)return toast('كاشك مش كفاية');S.cash-=cost;S.hold[sym]=(S.hold[sym]||0)+1;log(`اشتريت سهم ${s.name} بـ ${fmt(cost)}`);save();render()}
+function sell(sym){const s=STOCKS.find(x=>x.sym===sym);if(!(S.hold[sym]>0))return;S.hold[sym]--;S.cash+=Math.floor(s.p);log(`بعت سهم ${s.name} بـ ${fmt(s.p)}`);save();render()}
+render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
