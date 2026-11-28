@@ -1,6 +1,6 @@
 // محاكي الحياة الواقعية - 3D city module (Three.js, free/CC0 procedural assets)
 let THREE=null, renderer=null, scene=null, camera=null, raf=0, active=false, built=false;
-let buildings=[], palms=[], lamps=[], keys={}, joy={x:0,y:0,on:false}, look={yaw:0,pitch:0,drag:false,lx:0,ly:0};
+let buildings=[], palms=[], lamps=[], keys={}, joy={x:0,y:0,on:false,id:null}, look={yaw:0,pitch:0,dragId:null,lx:0,ly:0};
 let player={x:0,z:8}, quality='med', container=null, lastT=0;
 let sunRef=null, hemiRef=null, dayTime=0.4;
 
@@ -43,6 +43,12 @@ function buildCity(){
   m.position.set(-half+i*pitch,h/2,-half+j*pitch);
   m.castShadow=q.shadow;m.receiveShadow=q.shadow;
   city.add(m);buildings.push(m);
+  if(quality!=='low'){ // Cairo rooftops: water tank + stairwell penthouse
+   const tank=new THREE.Mesh(new THREE.CylinderGeometry(1,1,1.6,8),new THREE.MeshStandardMaterial({color:0xe8e4dc,roughness:.85}));
+   tank.position.set(m.position.x-w/4,h+0.8,m.position.z-d/4);city.add(tank);
+   const stair=new THREE.Mesh(new THREE.BoxGeometry(3,2.2,3),new THREE.MeshStandardMaterial({color:0x9c8b74,roughness:.95}));
+   stair.position.set(m.position.x+w/4,h+1.1,m.position.z+d/4);stair.castShadow=q.shadow;city.add(stair);
+  }
   if(q.lamps&&(i+j)%2===0){const l=makeLamp();l.position.set(-half+i*pitch+13,0,-half+j*pitch+13);city.add(l);lamps.push(l)}
  }
  // ground
@@ -340,6 +346,8 @@ function makeRenderer(){
  if(renderer){renderer.dispose();container.querySelector('canvas')?.remove()}
  renderer=new THREE.WebGLRenderer({antialias:q.aa,powerPreference:'high-performance'});
  renderer.setPixelRatio(q.pr);
+ if(THREE.SRGBColorSpace)renderer.outputColorSpace=THREE.SRGBColorSpace;
+ if(THREE.ACESFilmicToneMapping!==undefined){renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12}
  renderer.shadowMap.enabled=q.shadow;
  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
  renderer.domElement.style.cssText='position:absolute;inset:0;width:100%;height:100%;touch-action:none';
@@ -351,16 +359,18 @@ function makeRenderer(){
 let inputBound=false;
 function bindInput(cv){
  if(inputBound)return;inputBound=true;
- cv.addEventListener('pointerdown',e=>{if(e.target===cv){look.drag=true;look.lx=e.clientX;look.ly=e.clientY}});
- addEventListener('pointermove',e=>{if(!look.drag)return;
+ cv.addEventListener('pointerdown',e=>{if(e.target===cv&&look.dragId==null){look.dragId=e.pointerId;look.lx=e.clientX;look.ly=e.clientY}});
+ addEventListener('pointermove',e=>{if(e.pointerId!==look.dragId)return;
   look.yaw-=(e.clientX-look.lx)*.005;look.pitch=Math.max(-1.2,Math.min(1.2,look.pitch-(e.clientY-look.ly)*.004));
   look.lx=e.clientX;look.ly=e.clientY});
- addEventListener('pointerup',()=>look.drag=false);
+ addEventListener('pointerup',e=>{if(e.pointerId===look.dragId)look.dragId=null});
+ addEventListener('pointercancel',e=>{if(e.pointerId===look.dragId)look.dragId=null});
  const joyEl=document.getElementById('joy'),stick=document.getElementById('joyStick');
  if(joyEl){
-  joyEl.addEventListener('pointerdown',e=>{joy.on=true;joyMove(e,joyEl,stick);e.preventDefault()});
-  addEventListener('pointermove',e=>{if(joy.on)joyMove(e,joyEl,stick)});
-  addEventListener('pointerup',()=>{joy.on=false;joy.x=0;joy.y=0;if(stick)stick.style.transform='translate(0px,0px)'});
+  joyEl.addEventListener('pointerdown',e=>{if(joy.id!=null)return;joy.id=e.pointerId;joy.on=true;joyMove(e,joyEl,stick);e.preventDefault()});
+  addEventListener('pointermove',e=>{if(joy.on&&e.pointerId===joy.id)joyMove(e,joyEl,stick)});
+  const jend=e=>{if(e.pointerId===joy.id){joy.on=false;joy.id=null;joy.x=0;joy.y=0;if(stick)stick.style.transform='translate(0px,0px)'}};
+  addEventListener('pointerup',jend);addEventListener('pointercancel',jend);
  }
  addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);
  addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
@@ -389,8 +399,8 @@ function loop(t){
  let fwd=(keys['w']||keys['arrowup']?1:0)-(keys['s']||keys['arrowdown']?1:0)-joy.y;
  let str=(keys['d']||keys['arrowright']?1:0)-(keys['a']||keys['arrowleft']?1:0)+joy.x;
  const ln=Math.hypot(fwd,str);if(ln>1){fwd/=ln;str/=ln}
- const mx=Math.sin(look.yaw)*fwd+Math.cos(look.yaw)*str;
- const mz=Math.cos(look.yaw)*fwd-Math.sin(look.yaw)*str;
+ const mx=Math.sin(look.yaw)*fwd-Math.cos(look.yaw)*str;
+ const mz=Math.cos(look.yaw)*fwd+Math.sin(look.yaw)*str;
  const b=scene.userData.bounds;
  if(driving){
   if(!cars.includes(driving)||interior){driving=null;dSpeed=0}
@@ -416,7 +426,7 @@ function loop(t){
  }
  camera.position.set(player.x,1.7,player.z);
  if(driving)camera.position.set(player.x-Math.sin(look.yaw)*10,4.6,player.z-Math.cos(look.yaw)*10);
- if(selfBody){selfBody.position.set(player.x,0,player.z);selfBody.rotation.y=look.yaw+Math.PI}
+ if(selfBody){selfBody.position.set(player.x,driving?0.62:0,player.z);selfBody.rotation.y=look.yaw+Math.PI}
  let near=null;
  if(interior){
   const dx=player.x,dz=player.z-6.8;
