@@ -92,6 +92,7 @@ const POIS=[
  {id:'biz',label:'🏬 المحلات',x:-14,z:46,color:0x0d9488},
  {id:'home',label:'🏠 البيت',x:36,z:38,color:0x8b5cf6},
  {id:'home2',label:'🏡 شقة الراحة',x:-60,z:60,color:0x14b8a6},
+ {id:'car',label:'🚗 معرض العربيات',x:60,z:-40,color:0xe11d48},
 ];
 function makeLabel(txt){
  const cv=document.createElement('canvas');cv.width=256;cv.height=64;const g=cv.getContext('2d');
@@ -163,7 +164,7 @@ function buildPois(){
   g.position.set(p.x,0,p.z);scene.add(g);
  }
 }
-let npcs=[], cars=[], remote={}, riding=null, driving=null, dSpeed=0, fareT=0, fareSum=0;
+let npcs=[], cars=[], remote={}, riding=null, driving=null, dSpeed=0, fareT=0, fareSum=0, ownCar=null;
 let bubble=null, bubbleNpc=null, bubbleUntil=0, bubbleT=0;
 let raining=false, rainPts=null, rainRoll=0;
 const NPC_LINES=['صباح الفل! 🌸','الزحمة مش طبيعية النهاردة','رايح الشغل 🏃','إيه الأخبار يا باشا؟','الكشري هنا جامد 🍲','يلا بينا 🚶','الجو جميل النهاردة ☀️','مستني الميكروباص 🚌'];
@@ -228,9 +229,9 @@ function makePerson(){
  head.position.y=1.9;g.add(head);
  return g;
 }
-function makeCar(micro){
+function makeCar(micro,fixCol){
  const g=new THREE.Group();
- const col=micro?0xf0f0f0:[0xc0392b,0x2980b9,0xf39c12,0x7f8c8d][Math.floor(Math.random()*4)];
+ const col=fixCol||(micro?0xf0f0f0:[0xc0392b,0x2980b9,0xf39c12,0x7f8c8d][Math.floor(Math.random()*4)]);
  const body=new THREE.Mesh(new THREE.BoxGeometry(micro?3.4:2.6,micro?1.5:1.0,micro?1.5:1.3),new THREE.MeshStandardMaterial({color:col,roughness:.6,metalness:.3}));
  body.position.y=micro?1.0:.75;g.add(body);
  const cab=new THREE.Mesh(new THREE.BoxGeometry(micro?3.0:1.4,micro?.8:.7,micro?1.3:1.1),new THREE.MeshStandardMaterial({color:micro?0x2244aa:0x1a2630,roughness:.3,metalness:.5}));
@@ -238,6 +239,14 @@ function makeCar(micro){
  const wg=new THREE.CylinderGeometry(.3,.3,.25,8),wm=new THREE.MeshStandardMaterial({color:0x151515});
  [[1,1],[1,-1],[-1,1],[-1,-1]].forEach(p=>{const w=new THREE.Mesh(wg,wm);w.rotation.x=Math.PI/2;w.position.set(p[0]*(micro?1.2:.9),.3,p[1]*(micro?.7:.55));g.add(w)});
  return g;
+}
+function spawnOwnCar(){
+ if(!scene||ownCar||!window.S||!S.car)return false;
+ const c=makeCar(false,0xd4a017);
+ const px=(typeof S.carX==='number')?S.carX:60, pz=(typeof S.carZ==='number')?S.carZ:-34;
+ c.userData={micro:false,own:true,x:px,z:pz,dir:0,sp:0,h:Math.PI/2};
+ c.rotation.y=Math.PI/2;c.position.set(px,0,pz);
+ scene.add(c);cars.push(c);ownCar=c;return true;
 }
 function spawnLife(){
  npcs=[];cars=[];
@@ -254,6 +263,7 @@ function spawnLife(){
   c.rotation.y=c.userData.dir>0?Math.PI/2:-Math.PI/2;
   scene.add(c);cars.push(c);
  }
+ ownCar=null;spawnOwnCar();
 }
 function animateLife(dt){
  const per=48;
@@ -380,13 +390,13 @@ function loop(t){
   else{
    const u=driving.userData;
    if(u.h===undefined)u.h=driving.rotation.y;
-   dSpeed+=(fwd*16-dSpeed)*Math.min(1,dt*2.2);
+   dSpeed+=(fwd*(u.own?26:16)-dSpeed)*Math.min(1,dt*2.2);
    u.h-=str*dt*1.7*Math.max(-1,Math.min(1,dSpeed/6));
    u.x=Math.max(-b,Math.min(b,u.x+Math.sin(u.h)*dSpeed*dt));
    u.z=Math.max(-b,Math.min(b,u.z+Math.cos(u.h)*dSpeed*dt));
    driving.position.set(u.x,0,u.z);driving.rotation.y=u.h;
    player.x=u.x;player.z=u.z;
-   if(Math.abs(dSpeed)>3){fareT+=dt;if(fareT>=20){fareT=0;fareSum+=(dayTime<0.25||dayTime>0.75)?12:8}}
+   if(u.micro&&Math.abs(dSpeed)>3){fareT+=dt;if(fareT>=20){fareT=0;fareSum+=(dayTime<0.25||dayTime>0.75)?12:8}}
    look.yaw=u.h;look.pitch=-0.18;
   }
  }
@@ -495,7 +505,7 @@ window.CITY3D={
  drive:{
   near(){ if(!scene||riding||driving)return null;
    let best=null,bd=25;
-   for(const c of cars){ if(!c.userData.micro)continue;
+   for(const c of cars){ if(!c.userData.micro&&!c.userData.own)continue;
     const dx=c.position.x-player.x,dz=c.position.z-player.z,d=dx*dx+dz*dz;
     if(d<bd){bd=d;best=c} }
    return best },
@@ -504,8 +514,12 @@ window.CITY3D={
   exit(){ if(!driving)return false;
    const b=driving;driving=null;dSpeed=0;
    b.userData.driven=false;
+   if(b.userData.own&&window.S){S.carX=Math.round(b.userData.x*10)/10;S.carZ=Math.round(b.userData.z*10)/10;if(window.save)save()}
    player.x=b.position.x+2.2;player.z=b.position.z+2.2;
    return true },
+  own(){return !!(driving&&driving.userData.own)},
+  nearOwn(){const n=this.near();return !!(n&&n.userData.own)},
+  spawnOwnCar,
   active(){return !!driving},
   speed(){return Math.abs(dSpeed)},
   earned(){return fareSum},
