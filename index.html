@@ -113,6 +113,8 @@ const JOBS=[
  {id:'driver',t:'سواق 🚗',pay:60,need:2},
  {id:'clerk',t:'موظف 🗂️',pay:85,need:3},
  {id:'sales',t:'مبيعات 🤝',pay:120,need:4},
+ {id:'engineer',t:'مهندس 🧑‍💻',pay:160,need:5},
+ {id:'manager',t:'مدير 🧑‍💼',pay:220,need:7},
 ];
 const STOCKS=[
  {sym:'NILE',name:'أسمنت النيل',p:100,vol:.02,hist:[]},
@@ -184,6 +186,7 @@ function payFrom(amount,label){
  if(left>0){const fromBank=Math.min(S.bank,left);S.bank-=fromBank;left-=fromBank;}
  if(left>0){S.loan+=Math.round(left*1.2);log(`معاكش فلوس ${label}! البنك اضطر يقرضك ${fmt(Math.round(left*1.2))} بفايدة`)}
 }
+function levelCheck(){if(S.xp>=lvlXp(S.lvl)){S.lvl++;S.xp=0;S.cash+=40;log(`مبروك! وصلت لفل ${S.lvl} — مكافأة ترقية ٤٠ ج 🎉`);toast(`ترقية! لفل ${S.lvl} ⭐ (+٤٠ ج مكافأة)`)}}
 function work(){
  const j=JOBS.find(j=>j.id===S.job);
  if(!j){toast('اختار شغلانة الأول');return}
@@ -192,7 +195,7 @@ function work(){
  const pay=jobPay();S.cash+=pay;S.xp+=25;
  log(`اشتغلت شيفت ${j.t} وقبضت ${fmt(pay)}`);
  questDone('shift');
- if(S.xp>=lvlXp(S.lvl)){S.lvl++;S.xp=0;log(`مبروك! وصلت لفل ${S.lvl} ومرتبك زاد 🎉`);toast(`لفل جديد! ${S.lvl} ⭐`)}
+ levelCheck();
  save();render();
 }
 let tab='city';
@@ -236,12 +239,15 @@ function render(){
   <div class="card"><h2>📒 آخر الأحداث</h2><div class="log">${S.log.slice(0,12).map(l=>`<div>${l}</div>`).join('')||'<div>لسه مفيش حاجة.. روح اشتغل!</div>'}</div></div>`;
  }
  if(tab==='work'){
-  const j=JOBS.find(j=>j.id===S.job);
+  const j=JOBS.find(j=>j.id===S.job);const nj=JOBS.find(x=>x.need>S.lvl);
   m.innerHTML=`<div class="card"><h2>💼 الشغل</h2>
   ${j?`<div class="muted">شغلك الحالي: <b>${j.t}</b> — الشيفت بـ <b class="up">${fmt(jobPay())}</b> (بيزيد ١٢٪ مع كل لفل)</div>`:'<div class="muted">لسه من غير شغل. اختار شغلانة تناسب لفلك:</div>'}
+  <div class="row"><span>⭐ خبرة (لفل ${S.lvl})</span><b>${S.xp} / ${lvlXp(S.lvl)}</b></div>
+  <div class="bar"><i style="width:${Math.min(100,S.xp/lvlXp(S.lvl)*100)}%"></i></div>
+  <div class="muted">${nj?`الترقية الجاية: <b>${nj.t}</b> عند لفل ${nj.need} — الترقية عليها مكافأة ٤٠ ج 🎁`:'وصلت لقمة سلّم الوظايف 🏆'}</div>
   <div class="jobs">${JOBS.map(x=>`<div class="job ${S.job===x.id?'sel':''}" onclick="pickJob('${x.id}')"><div class="t">${x.t}</div><div class="p">${fmt(Math.round(x.pay*(1+(S.lvl-1)*.12)))} / شيفت</div><div class="muted">${x.need>S.lvl?'🔒 محتاج لفل '+x.need:'متاح'}</div></div>`).join('')}</div>
   <button class="btn" onclick="work()" ${!j||S.energy<=0?'disabled':''}>🧱 اشتغل شيفت (${S.energy} طاقة)</button>
-  <div class="muted" style="margin-top:8px">الفلوس هنا بتتجمع بالشغل بس. الشيفت بيديك ٢٥ نقطة خبرة.</div></div>`;
+  <div class="muted" style="margin-top:8px">الفلوس هنا بتتجمع بالشغل بس. الشيفت بيديك ٢٥ نقطة خبرة + نقطتين لكل ملف في وردية المكتب.</div></div>`;
  }
  if(tab==='biz'){
   const daily=BIZ.reduce((a,b)=>a+(S.biz[b.id]?b.inc:0),0);
@@ -330,11 +336,11 @@ function startMiniWork(){
 }
 function finishMiniWork(stamped){
  S.energy--;S.shifts++;
- const pay=jobPay()+3*stamped;S.cash+=pay;S.xp+=25;
+ const pay=jobPay()+3*stamped;S.cash+=pay;S.xp+=25+2*stamped;
  log(`خلصت وردية المكتب: ${stamped} ملف · قبضت ${fmt(pay)}`);
  questDone('shift');
- if(S.xp>=lvlXp(S.lvl)){S.lvl++;S.xp=0;log(`مبروك! وصلت لفل ${S.lvl} ومرتبك زاد 🎉`);toast(`لفل جديد! ${S.lvl} ⭐`)}
- else toast(`خلصت الوردية! قبضت ${fmt(pay)} 💰`);
+ const lv=S.lvl;levelCheck();
+ if(S.lvl===lv)toast(`خلصت الوردية! قبضت ${fmt(pay)} 💰`);
  save();hud();refreshCityHud();
 }
 const QUEST_DEFS=[['koshary','🍲','كل كشري من العربة'],['bus','🚌','اركب الميكروباص'],['shift','💼','اخلص وردية شغل']];
