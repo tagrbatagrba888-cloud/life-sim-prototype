@@ -54,6 +54,7 @@ canvas{width:100%;height:110px;background:#fff;border-radius:10px}
 #city3d{position:fixed;inset:0;z-index:8;background:#f2b56b}
 #poi-btn{position:absolute;bottom:132px;left:50%;transform:translateX(-50%);border:0;border-radius:24px;padding:13px 22px;font-size:16px;font-weight:700;font-family:inherit;background:var(--teal);color:#fff;box-shadow:0 4px 14px #0007;z-index:9;display:none}
 #ride-btn{position:absolute;bottom:190px;left:50%;transform:translateX(-50%);border:0;border-radius:24px;padding:12px 20px;font-size:15px;font-weight:700;font-family:inherit;background:var(--gold);color:#3d2c00;box-shadow:0 4px 14px #0007;z-index:9;display:none}
+#drive-btn{position:absolute;bottom:244px;left:50%;transform:translateX(-50%);border:0;border-radius:24px;padding:12px 20px;font-size:15px;font-weight:700;font-family:inherit;background:#2dd4bf;color:#053b33;box-shadow:0 4px 14px #0007;z-index:9;display:none}
 #fs-btn{position:absolute;top:48px;right:10px;background:#ffffffdd;border:0;border-radius:16px;padding:5px 10px;font-size:12px;font-family:inherit;z-index:9}
 #city-hud{position:absolute;top:10px;left:10px;background:#00000088;color:#fff;border-radius:20px;padding:5px 12px;font-size:13px;z-index:9;white-space:nowrap}
 #rot-hint{display:none;position:absolute;bottom:70px;left:50%;transform:translateX(-50%);background:#000000aa;color:#ffd97a;font-size:12px;padding:6px 12px;border-radius:12px;z-index:9;white-space:nowrap}
@@ -208,6 +209,7 @@ function render(){
    <div id="joy"><div id="joyStick"></div></div>
    <button id="poi-btn" onclick="enterPoi()"></button>
    <button id="ride-btn" onclick="rideBus()"></button>
+   <button id="drive-btn" onclick="driveBus()"></button>
    <div id="rot-hint">📱 لفّ التليفون بالعرض لتجربة أحسن</div>
    <div class="hint3d">اسحب عشان تلفّ، والعصا للمشي 🚶 امشي لحد أي مكان مضيء وادخله</div>
   </div>`;
@@ -274,7 +276,7 @@ function drawChart(id,hist){const c=document.getElementById(id);if(!c)return;con
 function setQ(q){S.quality=q;save();if(window.CITY3D)CITY3D.setQuality(q);render()}
 let nearPoi=null,lastPoiBtn='';
 window.CITY3D_ON_NEAR=p=>{
- if(window.CITY3D&&CITY3D.bus&&CITY3D.bus.riding())p=null;
+ if(window.CITY3D&&CITY3D.bus&&(CITY3D.bus.riding()||(CITY3D.drive&&CITY3D.drive.active())))p=null;
  const key=p?p.id:'';if(key===lastPoiBtn)return;lastPoiBtn=key;nearPoi=p;
  const b=document.getElementById('poi-btn');if(!b)return;
  b.style.display=p?'block':'none';
@@ -351,6 +353,27 @@ setInterval(()=>{
  b.style.display='block';
  b.textContent=on?'🚶 انزل من الميكروباص':`🚌 اركب الميكروباص (${busFare()}ج${busFare()>5?' · أجرة ليلية':''})`;
 },500);
+function driveFare(){const t=(window.CITY3D&&CITY3D.time)?CITY3D.time():0.4;return (t<0.25||t>0.75)?12:8}
+let lastDriveBtn='X';
+setInterval(()=>{
+ const b=document.getElementById('drive-btn');if(!b||!window.CITY3D||!CITY3D.drive)return;
+ const on=CITY3D.drive.active(),show=on||(!CITY3D.bus.riding()&&!!CITY3D.drive.near());
+ if(!show){if(lastDriveBtn!==''){lastDriveBtn='';b.style.display='none'}return}
+ b.style.display='block';
+ if(on){b.textContent=`🛑 انزل من السواقة · كسبت ${CITY3D.drive.earned()}ج`;lastDriveBtn='off';return}
+ if(lastDriveBtn==='on')return;lastDriveBtn='on';
+ b.textContent=`🚐 سوق الميكروباص (${driveFare()}ج لكل راكب)`;
+},500);
+function driveBus(){
+ if(!window.CITY3D||!CITY3D.drive)return;
+ if(CITY3D.drive.active()){
+  const m=CITY3D.drive.collect();CITY3D.drive.exit();
+  if(m>0){S.cash+=m;log(`أجرة ركاب من السواقة +${fmt(m)}`)}
+  lastDriveBtn='X';toast(m>0?`نزلت من السواقة — كسبت ${fmt(m)} 🚐`:'نزلت من الميكروباص 🚶');save();hud();refreshCityHud();return}
+ if(CITY3D.bus.riding()){toast('انزل الأول من الميكروباص 🚶');return}
+ if(!CITY3D.drive.near()){toast('مفيش ميكروباص واقف جنبك دلوقتي 🚐');return}
+ CITY3D.drive.enter();lastDriveBtn='X';toast('🚐 إنت السواق دلوقتي! الركاب بيدفعولك وانت ماشي');log('سوقت الميكروباص 🚐');hud()}
+setInterval(()=>{ if(window.CITY3D&&CITY3D.drive&&CITY3D.drive.active()){const m=CITY3D.drive.collect(); if(m>0){S.cash+=m;toast(`🚐 راكب دفع ${fmt(m)}!`);log(`أجرة راكب +${fmt(m)}`);save();hud();refreshCityHud()}} },1000);
 function refreshCityHud(){const ch=document.getElementById('city-hud');if(!ch)return;
  const on=ch.querySelector('#onlineN'),n=on?on.textContent:'1';
  ch.innerHTML=`💵 ${fmt(S.cash)} · 🏦 ${fmt(S.bank)} · ⚡${S.energy} · يوم ${S.day} · 🌐 <span id="onlineN">${n}</span>`}
