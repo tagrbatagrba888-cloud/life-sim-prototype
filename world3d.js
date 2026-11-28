@@ -215,6 +215,7 @@ window.CITY3D={
   player.x=keep.x;player.z=keep.z;look.yaw=keep.yaw;
  },
  resize,
+ pos(){return {x:player.x,z:player.z}},
 };
 
 // auto-boot when the module is ready (module scripts execute after the classic game script)
